@@ -5,7 +5,7 @@ import type { Pantallas } from '@/fixtures'
 import { registrarVenta } from '@/flows'
 import type { VentaEsperada } from '@/types'
 import { diaCorto, formatear } from '@/utils'
-import { CORREO_DUENA, appServidaLocalmente, hayAppsScript } from '@/utils/hoja-simulada'
+import { CORREO_DUENA, ERROR_SIN_PERMISO_DE_CORREO, appServidaLocalmente, hayAppsScript } from '@/utils/hoja-simulada'
 
 /**
  * RC — Reporte del corte por correo. Al recibir el corte, la hoja arma el
@@ -158,10 +158,10 @@ test.describe('Reporte del corte por correo', () => {
       await page.unroute(hoja.url)
     })
 
-    await test.step('Si vuelve a fallar, lo dice', async () => {
-      hoja.fallarSiguienteCorreo('Falta autorizar el envío de correos.')
+    await test.step('Sin el permiso de correo en la hoja, dice qué hacer', async () => {
+      hoja.fallarSiguienteCorreo(ERROR_SIN_PERMISO_DE_CORREO)
       await enviar.click()
-      await expect(app.apertura.reporteError).toHaveText('No se pudo enviar el correo: Falta autorizar el envío de correos.')
+      await expect(app.apertura.reporteError).toHaveText(`No se pudo enviar el correo: ${TEXTOS.reporte.faltaPermiso}`)
       expect(hoja.correos).toHaveLength(0)
     })
 

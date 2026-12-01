@@ -5,7 +5,15 @@ import {
   ventaRegistro,
   type LineaRegistro,
 } from '@/factories/registros-hoja'
-import { CORREO_DUENA, HojaSimulada, hayAppsScript, type EntornoHoja, type RespuestaHoja } from '@/utils/hoja-simulada'
+import { TEXTOS } from '@/constants'
+import {
+  CORREO_DUENA,
+  ERROR_SIN_PERMISO_DE_CORREO,
+  HojaSimulada,
+  hayAppsScript,
+  type EntornoHoja,
+  type RespuestaHoja,
+} from '@/utils/hoja-simulada'
 
 /**
  * HS — El Apps Script de la hoja, sin navegador ni Google: el script REAL de
@@ -519,11 +527,20 @@ test.describe('Hoja · Apps Script', () => {
       (reenviado.reporte as { en: number }).en,
     )
 
-    // Errores que ve la tablet.
-    hoja.fallarSiguienteCorreo('Falta autorizar el envío de correos.')
+    // Errores que ve la tablet. Sin el permiso de correo, en vez del mensaje
+    // de Google dice qué hacer.
+    hoja.fallarSiguienteCorreo(ERROR_SIN_PERMISO_DE_CORREO)
     expect(pedir('reporte', { cajaId: caja.id })).toMatchObject({
-      ok: false, error: 'correo', mensaje: 'No se pudo enviar el correo: Falta autorizar el envío de correos.',
+      ok: false, error: 'correo', mensaje: `No se pudo enviar el correo: ${TEXTOS.reporte.faltaPermiso}`,
     })
+    hoja.fallarSiguienteCorreo(ERROR_SIN_PERMISO_DE_CORREO)
+    const sinVentas = cajaCerradaRegistro({
+      id: 'caja-sin-permiso', fondo: 0, ventas: 0, efectivo: 0, tarjeta: 0, transferencia: 0, gastos: 0, contado: 0,
+    })
+    expect(pedir('sincronizar', { cajas: [sinVentas] }).reportes).toEqual({
+      'caja-sin-permiso': { estado: 'error', mensaje: TEXTOS.reporte.faltaPermiso },
+    })
+    expect(hoja.renglones('Cortes')[1]!['Reporte enviado']).toBe(`No se envió: ${TEXTOS.reporte.faltaPermiso}`)
     expect(pedir('reporte', { cajaId: 'caja-que-no-ha-llegado' })).toMatchObject({
       ok: false,
       error: 'sin-corte',

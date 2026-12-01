@@ -39,5 +39,9 @@ export const TEXTOS = {
     confirmarTexto: /^Se mandará otra vez a la cuenta dueña de la hoja\. El anterior se envió hoy \d{1,2}:\d{2} [ap]\. m\.$/,
     exito: 'Correo enviado exitosamente',
     actualizarScript: 'Actualiza el script de la hoja para enviar reportes por correo',
+    /** Lo que dice la hoja cuando falta el permiso de enviar correo. */
+    faltaPermiso:
+      'falta autorizar el envío de correo. En la hoja, usa Casa Belén → Enviar reporte del último corte ' +
+      'y, en la ventana de Google, marca todos los permisos (también el de enviar correo).',
   },
 } as const
