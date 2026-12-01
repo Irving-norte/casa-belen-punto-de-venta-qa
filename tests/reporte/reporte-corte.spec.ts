@@ -110,7 +110,8 @@ test.describe('Reporte del corte por correo', () => {
       await app.apertura.botonReporte('Reenviar').click()
       await confirmar.getByRole('button', { name: 'Reenviar', exact: true }).click()
       await expect(exito).toBeVisible()
-      await expect(exito).toContainText(TEXTOS.reporte.exitoDetalle)
+      // Solo el título y «Aceptar», sin más texto.
+      await expect(exito).toHaveText(`${TEXTOS.reporte.exito}×Aceptar`)
       expect(hoja.correos).toHaveLength(2)
       expect(hoja.correos[1]!.asunto).toBe(hoja.correos[0]!.asunto)
       expect(hoja.peticiones.filter((p) => p.accion === 'reporte')).toHaveLength(1)

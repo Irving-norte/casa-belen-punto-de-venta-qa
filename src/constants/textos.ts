@@ -38,7 +38,6 @@ export const TEXTOS = {
     confirmarTitulo: '¿Reenviar el reporte?',
     confirmarTexto: /^Se mandará otra vez a la cuenta dueña de la hoja\. El anterior se envió hoy \d{1,2}:\d{2} [ap]\. m\.$/,
     exito: 'Correo enviado exitosamente',
-    exitoDetalle: 'El reporte del corte se envió a la cuenta dueña de la hoja.',
     actualizarScript: 'Actualiza el script de la hoja para enviar reportes por correo',
   },
 } as const
