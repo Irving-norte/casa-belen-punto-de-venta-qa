@@ -17,6 +17,25 @@ import { LibroSimulado, type PestanaSimulada, type Valor } from './libro-simulad
 
 export type EntornoHoja = 'produccion' | 'qa'
 
+/** Cuenta dueña de la hoja simulada: a donde «llegan» los reportes por correo. */
+export const CORREO_DUENA = 'duena.qa@example.com'
+
+/** Un correo que el script «mandó» (MailApp simulado: nunca sale a internet). */
+export interface CorreoSimulado {
+  para: string
+  asunto: string
+  texto: string
+  html: string
+  remitente: string
+}
+
+/** Estado del reporte del corte, como lo recibe la tablet. */
+export type EstadoReporteHoja =
+  | { estado: 'enviado'; en: number }
+  | { estado: 'pendiente' }
+  | { estado: 'error'; mensaje: string }
+  | { estado: 'sin-enviar' }
+
 export interface PeticionRecibida {
   accion: string
   entorno: string
@@ -50,6 +69,10 @@ export interface RespuestaHoja {
     errores: { pestana: string; fila: number; mensaje: string }[]
   }
   existencias?: Record<string, { cantidad: number; unidad: string }>
+  /** Solo en «sincronizar»: estado del reporte de las cajas subidas o consultadas. */
+  reportes?: Record<string, EstadoReporteHoja>
+  /** Solo en «reporte». */
+  reporte?: EstadoReporteHoja
 }
 
 interface ScriptCargado extends Context {
@@ -61,6 +84,7 @@ interface ScriptCargado extends Context {
   calcularExistencias(): Record<string, { cantidad: number; unidad: string }>
   claveDeLaTablet(crear: boolean): string
   enlaceDeVinculacion(entorno: EntornoHoja, url: string, clave: string): string
+  reenviarReporte(cajaId: string): { ok: boolean; en?: number; para?: string; periodo?: string; mensaje?: string }
 }
 
 function candidatasAppsScript(): string[] {
@@ -105,6 +129,9 @@ export class HojaSimulada {
   private readonly respuestas = new Map<string, string>()
   private servidor?: Server
   private fallas: Array<'error-500' | 'perder-respuesta'> = []
+  private fallasDeCorreo: string[] = []
+  /** Correos que mandó el script, en orden. */
+  readonly correos: CorreoSimulado[] = []
   /** Pausa artificial antes de contestar (ms), para ver estados intermedios. */
   demora = 0
   url = ''
@@ -164,6 +191,11 @@ export class HojaSimulada {
     const pestana = this.pestana('Existencias')
     const fila = this.buscarFila(pestana, 'Clave', clave)
     return pestana.getRange(fila, this.encabezados(pestana).indexOf(encabezado) + 1).getFormulas()[0]![0]!
+  }
+
+  /** Casa Belén → Enviar reporte del último corte (sin el diálogo). */
+  enviarReporteDelUltimoCorte() {
+    return this.script.reenviarReporte('')
   }
 
   /** Casa Belén → Registrar entradas y conteos. */
@@ -243,6 +275,11 @@ export class HojaSimulada {
   /** La siguiente petición SÍ se procesa, pero la respuesta nunca llega a la tablet. */
   perderSiguienteRespuesta(): void {
     this.fallas.push('perder-respuesta')
+  }
+
+  /** El siguiente correo falla como en Google (p. ej. límite diario o falta de permiso). */
+  fallarSiguienteCorreo(mensaje = 'Servicio invocado demasiadas veces en un día: email.'): void {
+    this.fallasDeCorreo.push(mensaje)
   }
 
   // ---------------------------------------------------------------------------
@@ -332,6 +369,8 @@ export class HojaSimulada {
   private globalesAppsScript(): Record<string, unknown> {
     const libro = this.libro
     const propiedades = this.propiedades
+    const correos = this.correos
+    const fallasDeCorreo = this.fallasDeCorreo
     const constructorValidacion = () => {
       const regla: Record<string, unknown> = {}
       const b = {
@@ -363,6 +402,26 @@ export class HojaSimulada {
         }),
       },
       LockService: { getScriptLock: () => ({ waitLock: () => undefined, releaseLock: () => undefined }) },
+      MailApp: {
+        sendEmail: (mensaje: unknown) => {
+          // Solo la forma con objeto, que es la que usa el script.
+          const m = mensaje as Record<string, unknown>
+          if (!m || typeof m !== 'object') throw new Error('MailApp.sendEmail: la hoja simulada espera un objeto')
+          for (const campo of ['to', 'subject', 'body', 'htmlBody']) {
+            if (typeof m[campo] !== 'string' || !m[campo]) throw new Error(`MailApp.sendEmail: falta «${campo}»`)
+          }
+          const falla = fallasDeCorreo.shift()
+          if (falla) throw new Error(falla)
+          correos.push({
+            para: String(m.to),
+            asunto: String(m.subject),
+            texto: String(m.body),
+            html: String(m.htmlBody),
+            remitente: String(m.name ?? ''),
+          })
+        },
+      },
+      Session: { getEffectiveUser: () => ({ getEmail: () => CORREO_DUENA }) },
       ContentService: {
         MimeType: { JSON: 'application/json' },
         createTextOutput: (contenido: string) => {

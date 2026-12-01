@@ -29,4 +29,16 @@ export const TEXTOS = {
     pruebaEnviada: 'Prueba enviada. Revisa los acentos y que la regla quepa en un renglón.',
     soloBle: 'Así solo se ven impresoras Bluetooth LE. Para las demás, instala la app desde Google Chrome.',
   },
+  reporte: {
+    sinVincular: 'Para recibir el reporte por correo, vincula la tablet con la hoja.',
+    esperaCorte: 'El reporte se enviará por correo en cuanto el corte llegue a la hoja.',
+    /** «Reporte enviado hoy 3:52 p. m.» (la hora cambia). */
+    enviadoHoy: /^Reporte enviado hoy \d{1,2}:\d{2} [ap]\. m\.$/,
+    noSeEnvio: 'No se pudo enviar el reporte: ',
+    confirmarTitulo: '¿Reenviar el reporte?',
+    confirmarTexto: /^Se mandará otra vez a la cuenta dueña de la hoja\. El anterior se envió hoy \d{1,2}:\d{2} [ap]\. m\.$/,
+    exito: 'Correo enviado exitosamente',
+    exitoDetalle: 'El reporte del corte se envió a la cuenta dueña de la hoja.',
+    actualizarScript: 'Actualiza el script de la hoja para enviar reportes por correo',
+  },
 } as const

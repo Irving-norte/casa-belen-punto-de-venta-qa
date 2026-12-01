@@ -5,7 +5,7 @@ import {
   ventaRegistro,
   type LineaRegistro,
 } from '@/factories/registros-hoja'
-import { HojaSimulada, hayAppsScript, type EntornoHoja, type RespuestaHoja } from '@/utils/hoja-simulada'
+import { CORREO_DUENA, HojaSimulada, hayAppsScript, type EntornoHoja, type RespuestaHoja } from '@/utils/hoja-simulada'
 
 /**
  * HS — El Apps Script de la hoja, sin navegador ni Google: el script REAL de
@@ -28,6 +28,25 @@ const PIGMENTO_AZUL: LineaRegistro = {
 const MECHERO: LineaRegistro = {
   productoId: 'complementos-mechero', nombre: 'Mechero', categoriaId: 'complementos', cantidad: 1, precio: 85,
 }
+
+/** Corte de un día con faltante, un precio fuera de rango y algo por reabastecer (reporte por correo). */
+function corteConAlertas() {
+  const ventas = [
+    ventaRegistro({ folio: 1, lineas: [{ ...MECHERO, cantidad: 2 }] }),
+    ventaRegistro({
+      folio: 2,
+      lineas: [{ ...PIGMENTO_AZUL, fueraDeRango: true }],
+      pagos: [{ forma: 'tarjeta', monto: 105, referencia: '4321' }],
+    }),
+  ]
+  const gastos = [gastoRegistro('Bolsas', 50, 'Paquete de 100')]
+  const caja = cajaCerradaRegistro({
+    fondo: 500, ventas: 2, efectivo: 170, tarjeta: 105, transferencia: 0, gastos: 50, contado: 600,
+  })
+  return { ventas, gastos, caja }
+}
+
+const URL_HOJA = 'https://docs.google.com/spreadsheets/d/HOJA-SIMULADA/edit'
 
 function hojaLista(entorno: EntornoHoja = 'qa') {
   const hoja = new HojaSimulada()
@@ -382,5 +401,203 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.describirMomento(new Date('2026-11-20T00:10:00-06:00'), ahora)).toBe('hoy a las 12:10 a. m. (hace 19 h)')
     expect(hoja.describirMomento(new Date('2026-11-19T21:05:00-06:00'), ahora)).toBe('ayer a las 9:05 p. m.')
     expect(hoja.describirMomento(new Date('2026-11-18T10:30:00-06:00'), ahora)).toBe('el 18/11/2026 a las 10:30 a. m.')
+  })
+  test('HS-14 Al llegar el corte, la hoja manda el reporte por correo a su dueña (una sola vez)', () => {
+    const { hoja, pedir } = hojaLista()
+    // Mechero con mínimo 3: después de vender 2 de 2, hay que reabastecer.
+    hoja.capturar('complementos-mechero', { conteo: 2, minimo: 3 })
+    hoja.registrarEntradasYConteos()
+    const { ventas, gastos, caja } = corteConAlertas()
+
+    const r = pedir('sincronizar', { ventas, gastos, cajas: [caja] })
+
+    expect(r.ok, r.mensaje).toBe(true)
+    expect(r.reportes).toEqual({ [caja.id]: { estado: 'enviado', en: expect.any(Number) } })
+    expect(hoja.correos).toHaveLength(1)
+    const correo = hoja.correos[0]!
+    expect(correo).toMatchObject({
+      para: CORREO_DUENA,
+      asunto: '[PRUEBAS] Corte 19 nov · $275 · Diferencia -$20',
+      remitente: 'Casa Belén · Punto de venta',
+    })
+    expect(correo.texto.split('\n')).toEqual([
+      '[PRUEBAS] Este reporte es de la hoja de PRUEBAS.',
+      '',
+      'CERERÍA CASA BELÉN · Reporte del corte',
+      'jue 19 nov, 11:00 a. m. — jue 19 nov, 7:00 p. m.',
+      '',
+      'ALERTAS',
+      '• Faltante en caja: $20 (se esperaban $620 y se contaron $600).',
+      '• 1 precio fuera de rango: Pigmento líquido 10 ml · Azul a $35 (venta #2).',
+      '• 1 producto por reabastecer: Mechero.',
+      '',
+      'VENTAS',
+      '2 ventas · Total vendido $275',
+      'Efectivo: $170',
+      'Tarjeta: $105',
+      'Transferencia: $0',
+      '',
+      'PRODUCTOS MÁS VENDIDOS',
+      '3 × Pigmento líquido 10 ml · Azul — $105',
+      '2 × Mechero — $170',
+      '',
+      'GASTOS',
+      'Bolsas (Paquete de 100) — $50',
+      'Total de gastos: $50',
+      '',
+      'CORTE',
+      'Fondo inicial: $500',
+      '+ Ventas en efectivo: $170',
+      '− Gastos: $50',
+      'Efectivo esperado: $620',
+      'Efectivo contado: $600',
+      'Diferencia: Faltante de $20',
+      '',
+      'POR REABASTECER',
+      'Mechero — quedan 0 piezas (mínimo 3 piezas)',
+      '',
+      `Abrir la hoja: ${URL_HOJA}`,
+    ])
+    // La versión HTML lleva lo mismo, las alertas al inicio y el botón a la hoja.
+    expect(correo.html.indexOf('Alertas')).toBeLessThan(correo.html.indexOf('Productos más vendidos'))
+    expect(correo.html).toContain(`href="${URL_HOJA}"`)
+    expect(correo.html).toContain('Faltante de $20')
+
+    // La hoja anota cuándo se mandó.
+    // (La fecha viene del contexto del script: se compara por su valor, no con instanceof.)
+    const enviado = hoja.renglones('Cortes')[0]!['Reporte enviado'] as Date
+    expect(Object.prototype.toString.call(enviado)).toBe('[object Date]')
+    expect(enviado.getTime()).toBe((r.reportes![caja.id] as { en: number }).en)
+
+    // La respuesta se perdió y la tablet vuelve a subir la caja: no hay otro correo.
+    const otra = pedir('sincronizar', { cajas: [caja] })
+    expect(otra.reportes).toEqual(r.reportes)
+    // La tablet pregunta por su último corte: mismo estado, sin correo nuevo.
+    expect(pedir('sincronizar', { reportes: [caja.id] }).reportes).toEqual(r.reportes)
+    expect(hoja.correos).toHaveLength(1)
+  })
+
+  test('HS-15 El reporte espera a que lleguen todas las ventas; si el correo falla, se anota y se reenvía a pedido', () => {
+    const { hoja, pedir } = hojaLista()
+    const { ventas, gastos, caja } = corteConAlertas()
+
+    // La tablet sube el corte antes que la segunda venta (muchas ventas pendientes).
+    const r1 = pedir('sincronizar', { ventas: [ventas[0]], gastos, cajas: [caja] })
+    expect(r1.reportes).toEqual({ [caja.id]: { estado: 'pendiente' } })
+    expect(hoja.correos).toHaveLength(0)
+    expect(hoja.renglones('Cortes')[0]!['Reporte enviado']).toBe('Pendiente')
+
+    // Llega la venta que faltaba: sale el reporte, ya completo.
+    hoja.fallarSiguienteCorreo('Servicio invocado demasiadas veces en un día: email.')
+    const r2 = pedir('sincronizar', { ventas: [ventas[1]], reportes: [caja.id] })
+    expect(r2.ok, r2.mensaje).toBe(true)
+    // …pero el correo falló: se anota y la sincronización sigue sin problema.
+    expect(r2.reportes).toEqual({
+      [caja.id]: { estado: 'error', mensaje: 'Servicio invocado demasiadas veces en un día: email.' },
+    })
+    expect(hoja.renglones('Cortes')[0]!['Reporte enviado']).toBe(
+      'No se envió: Servicio invocado demasiadas veces en un día: email.',
+    )
+    expect(hoja.existencia('complementos-mechero')).toBe(-2)
+
+    // No reintenta solo (no se llenaría el correo de reintentos).
+    pedir('sincronizar', {})
+    expect(hoja.correos).toHaveLength(0)
+
+    // La tablet lo pide («Enviar reporte»): sale y queda anotado.
+    const enviado = pedir('reporte', { cajaId: caja.id })
+    expect(enviado).toMatchObject({ ok: true, reporte: { estado: 'enviado', en: expect.any(Number) } })
+    expect(hoja.correos.map((c) => c.asunto)).toEqual(['[PRUEBAS] Corte 19 nov · $275 · Diferencia -$20'])
+    expect(hoja.correos[0]!.texto).not.toContain('por llegar a la hoja')
+
+    // Reenviar manda otro igual y actualiza la hora.
+    const reenviado = pedir('reporte', { cajaId: caja.id })
+    expect(reenviado.reporte).toEqual({ estado: 'enviado', en: expect.any(Number) })
+    expect(hoja.correos).toHaveLength(2)
+    expect(hoja.correos[1]!.asunto).toBe(hoja.correos[0]!.asunto)
+    expect((hoja.renglones('Cortes')[0]!['Reporte enviado'] as Date).getTime()).toBe(
+      (reenviado.reporte as { en: number }).en,
+    )
+
+    // Errores que ve la tablet.
+    hoja.fallarSiguienteCorreo('Falta autorizar el envío de correos.')
+    expect(pedir('reporte', { cajaId: caja.id })).toMatchObject({
+      ok: false, error: 'correo', mensaje: 'No se pudo enviar el correo: Falta autorizar el envío de correos.',
+    })
+    expect(pedir('reporte', { cajaId: 'caja-que-no-ha-llegado' })).toMatchObject({
+      ok: false,
+      error: 'sin-corte',
+      mensaje: 'El corte todavía no llega a la hoja: espera a que la tablet diga «Hoja al día» y vuelve a intentar',
+    })
+    expect(pedir('reporte', {})).toMatchObject({ ok: false, error: 'datos', mensaje: 'Falta la caja del reporte' })
+    expect(hoja.correos).toHaveLength(2)
+  })
+
+  test('HS-16 Cortes de antes del reporte por correo no se mandan solos; el menú manda el último', () => {
+    const { hoja, pedir } = hojaLista()
+    // Hoja preparada con el script anterior: Cortes sin la columna «Reporte
+    // enviado» y un corte viejo.
+    const cortes = hoja.pestana('Cortes')
+    cortes.getRange(1, 15).setValues([['']])
+    const viejo = cajaCerradaRegistro({
+      id: 'caja-vieja', fondo: 500, ventas: 0, efectivo: 0, tarjeta: 0, transferencia: 0, gastos: 0, contado: 500,
+    })
+    cortes.getRange(2, 1, 1, 14).setValues([[
+      'caja-vieja', new Date(viejo.abiertaEn), new Date(viejo.cerradaEn), 500, 0, 0, 0, 0, 0, 0, 500, 500, 0, new Date(),
+    ]])
+
+    // Al sincronizar vuelve la columna, y el corte viejo no se manda.
+    const r = pedir('sincronizar', { reportes: ['caja-vieja'] })
+    expect(cortes.getRange(1, 15).getValues()[0]![0]).toBe('Reporte enviado')
+    expect(r.reportes).toEqual({ 'caja-vieja': { estado: 'sin-enviar' } })
+    expect(hoja.correos).toHaveLength(0)
+
+    // Casa Belén → Enviar reporte del último corte (también pide a Google el permiso de correo).
+    expect(hoja.enviarReporteDelUltimoCorte()).toMatchObject({ ok: true, para: CORREO_DUENA, periodo: '19 nov' })
+    expect(hoja.correos).toHaveLength(1)
+    // Sin ventas, gastos ni alertas.
+    expect(hoja.correos[0]!.asunto).toBe('[PRUEBAS] Corte 19 nov · $0 · Diferencia $0')
+    for (const linea of ['Sin alertas.', 'Sin ventas.', 'Sin gastos.', 'Diferencia: Sin diferencia', 'Nada por reabastecer.']) {
+      expect(hoja.correos[0]!.texto.split('\n')).toContain(linea)
+    }
+    expect(pedir('sincronizar', { reportes: ['caja-vieja'] }).reportes).toEqual({
+      'caja-vieja': { estado: 'enviado', en: expect.any(Number) },
+    })
+
+    // Una hoja sin cortes.
+    const vacia = hojaLista().hoja
+    expect(vacia.enviarReporteDelUltimoCorte()).toMatchObject({
+      ok: false, error: 'sin-corte', mensaje: 'Todavía no hay cortes en la pestaña Cortes',
+    })
+  })
+
+  test('HS-17 Asunto y fechas del reporte; la hoja real no dice PRUEBAS y el texto de la tablet no se vuelve HTML', () => {
+    // Hoja real, caja abierta varios días (como el corte del 27 nov al 1 dic).
+    const { hoja, pedir } = hojaLista('produccion')
+    const gasto = gastoRegistro('<img src=x onerror="alert(1)">', 50)
+    const caja = cajaCerradaRegistro({
+      fondo: 2500, ventas: 0, efectivo: 0, tarjeta: 0, transferencia: 0, gastos: 50, contado: 2470,
+      abiertaEn: Date.parse('2026-11-27T15:49:00-06:00'),
+      cerradaEn: Date.parse('2026-12-01T15:47:00-06:00'),
+    })
+    pedir('sincronizar', { gastos: [gasto], cajas: [caja] })
+
+    const correo = hoja.correos[0]!
+    expect(correo.asunto).toBe('Corte 27 nov – 1 dic · $0 · Diferencia +$20')
+    expect(correo.texto).not.toContain('PRUEBAS')
+    expect(correo.html).not.toContain('PRUEBAS')
+    expect(correo.texto).toContain('vie 27 nov, 3:49 p. m. — mar 1 dic, 3:47 p. m.')
+    expect(correo.texto).toContain('• Sobrante en caja: $20 (se esperaban $2,450 y se contaron $2,470).')
+    expect(correo.html).toContain('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;')
+    expect(correo.html).not.toContain('<img')
+
+    // Si la caja cruza el año, el asunto lo dice.
+    const otra = cajaCerradaRegistro({
+      id: 'caja-fin-de-anio', fondo: 0, ventas: 0, efectivo: 0, tarjeta: 0, transferencia: 0, gastos: 0, contado: 0,
+      abiertaEn: Date.parse('2026-12-30T10:00:00-06:00'),
+      cerradaEn: Date.parse('2027-01-02T19:30:00-06:00'),
+    })
+    pedir('sincronizar', { cajas: [otra] })
+    expect(hoja.correos[1]!.asunto).toBe('Corte 30 dic 2026 – 2 ene 2027 · $0 · Diferencia $0')
   })
 })

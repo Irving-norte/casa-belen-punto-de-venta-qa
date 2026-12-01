@@ -264,6 +264,15 @@ export class LibroSimulado {
     return this.nombre
   }
 
+  getUrl(): string {
+    return 'https://docs.google.com/spreadsheets/d/HOJA-SIMULADA/edit'
+  }
+
+  /** La dueña es la cuenta de CORREO_DUENA (hoja-simulada.ts). */
+  getOwner(): { getEmail(): string } {
+    return { getEmail: () => 'duena.qa@example.com' }
+  }
+
   getSheets(): PestanaSimulada[] {
     return [...this.pestanas]
   }

@@ -14,6 +14,8 @@ export interface LineaRegistro {
   /** Pesos */
   precio: number
   variante?: string
+  /** Precio capturado por el vendedor (producto variable) y confirmado fuera de su rango. */
+  fueraDeRango?: boolean
 }
 
 export interface VentaRegistro {
@@ -30,6 +32,7 @@ export interface VentaRegistro {
     cantidad: number
     precioUnitario: number
     precioCapturado: boolean
+    fueraDeRango?: boolean
   }[]
   total: number
   pagos: { forma: 'efectivo' | 'tarjeta' | 'transferencia'; monto: number; referencia?: string }[]
@@ -55,7 +58,8 @@ export function ventaRegistro(datos: {
     ...(l.variante ? { variante: l.variante } : {}),
     cantidad: l.cantidad,
     precioUnitario: aCentavos(l.precio),
-    precioCapturado: false,
+    precioCapturado: !!l.fueraDeRango,
+    ...(l.fueraDeRango ? { fueraDeRango: true } : {}),
   }))
   const total = lineas.reduce((s, l) => s + l.precioUnitario * l.cantidad, 0)
   const pagos = (datos.pagos ?? [{ forma: 'efectivo' as const, monto: total / 100 }]).map((p) => ({
@@ -87,7 +91,7 @@ export function gastoRegistro(concepto: string, monto: number, nota?: string) {
   }
 }
 
-/** Caja cerrada con su corte (montos en pesos). */
+/** Caja cerrada con su corte (montos en pesos). Abre y cierra el día de MOMENTO_DE_PRUEBA, salvo que se diga otra cosa. */
 export function cajaCerradaRegistro(corte: {
   fondo: number
   ventas: number
@@ -96,12 +100,15 @@ export function cajaCerradaRegistro(corte: {
   transferencia: number
   gastos: number
   contado: number
+  id?: string
+  abiertaEn?: number
+  cerradaEn?: number
 }) {
   const esperado = corte.fondo + corte.efectivo - corte.gastos
   return {
-    id: CAJA_DE_PRUEBA,
-    abiertaEn: MOMENTO_DE_PRUEBA,
-    cerradaEn: MOMENTO_DE_PRUEBA + 8 * 3_600_000,
+    id: corte.id ?? CAJA_DE_PRUEBA,
+    abiertaEn: corte.abiertaEn ?? MOMENTO_DE_PRUEBA,
+    cerradaEn: corte.cerradaEn ?? MOMENTO_DE_PRUEBA + 8 * 3_600_000,
     fondoInicial: aCentavos(corte.fondo),
     corte: {
       numeroVentas: corte.ventas,
