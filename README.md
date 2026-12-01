@@ -7,7 +7,7 @@ Pruebas end-to-end con **Playwright + TypeScript** del
 **https://irving-norte.github.io/casa-belen-punto-de-venta-qa/**
 
 Los casos están en [`docs/casos-de-prueba.xlsx`](docs/casos-de-prueba.xlsx). Cada
-prueba lleva el ID de su caso (VG-01, VA-03, BU-02, GA-01, CO-01, TI-02, HS-04, SI-06…),
+prueba lleva el ID de su caso (VG-01, VA-03, BU-02, GA-01, CO-01, TI-02, HS-04, SI-06, RC-02…),
 así el reporte se lee junto con el Excel.
 
 > **Regla:** la tablet de la tienda solo abre producción. El entorno QA tiene su
@@ -39,7 +39,7 @@ npx playwright install chromium
 npm test
 
 # Contra una app construida localmente (repo de la app en ../casa-belen-punto-de-venta).
-# Necesario para las pruebas de sincronización (SI): la hoja simulada corre en 127.0.0.1.
+# Necesario para las pruebas de sincronización (SI) y del reporte (RC): la hoja simulada corre en 127.0.0.1.
 npm run sitio:local
 npm run test:local
 
@@ -81,13 +81,21 @@ la respuesta, y sin contestar la consulta previa de CORS.
 
 - `tests/hoja/` (**HS**): el script solo, sin navegador: preparar la hoja,
   seguridad (clave y entorno), ventas, gastos, cortes, entradas y conteos,
-  catálogo, idempotencia.
+  catálogo, idempotencia y el reporte del corte por correo.
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias.
+- `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
+  tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
+  confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
+  y sin hoja vinculada.
 - La hoja simulada puede fallar a propósito (`fallarSiguiente`,
-  `perderSiguienteRespuesta`) para probar reintentos sin duplicados.
+  `perderSiguienteRespuesta`, `fallarSiguienteCorreo`) para probar reintentos
+  sin duplicados.
+- **Correo simulado:** `MailApp` no sale a internet; la hoja simulada guarda
+  cada correo en `hoja.correos` (para, asunto, texto y HTML) y la dueña de la
+  hoja es `CORREO_DUENA` (un correo de ejemplo).
 - La prueba con una hoja de Google real (de pruebas, nunca la de la tienda) es
-  el caso manual **MA-02**.
+  el caso manual **MA-02**; el correo real del reporte, **MA-03**.
 
 ### Ticket impreso (impresora simulada)
 
@@ -126,7 +134,7 @@ Resources, Setup, Tests) adaptada a cómo se organiza un proyecto TypeScript:
 | `src/flows/` | — | Flujos de negocio completos (registrar venta, registrar gastos), reutilizados por el corte |
 | `src/fixtures/` | Setup | Preparación de cada prueba: pantallas listas, caja abierta, impresora simulada, limpieza y hoja simulada vinculada (`hoja.ts`) |
 | `src/utils/` | Resources | Formato de dinero, lectura del ticket ESC/POS, borrado de datos de la app y la hoja simulada (`hoja-simulada/`) |
-| `tests/<módulo>/` | Tests | `ventas-general`, `ventas-alumno`, `busqueda`, `gastos`, `corte`, `ticket`, `hoja`, `sincronizacion` |
+| `tests/<módulo>/` | Tests | `ventas-general`, `ventas-alumno`, `busqueda`, `gastos`, `corte`, `ticket`, `hoja`, `sincronizacion`, `reporte` |
 | `docs/` | — | `casos-de-prueba.xlsx` |
 
 En C#, *Objects* son las clases con sus propiedades e *Instances* los objetos
@@ -147,6 +155,9 @@ componente, que es la forma habitual del patrón Page Object en Playwright.
 - **Impresora simulada, nunca real.** Las pruebas nunca tocan una impresora:
   el Bluetooth del navegador se reemplaza por una impresora simulada que
   guarda los bytes. La impresión real es el caso manual **MA-01**.
+- **Correo simulado, nunca real.** Ninguna prueba manda un correo: el reporte
+  del corte se queda en la hoja simulada. El correo real es el caso manual
+  **MA-03**.
 - **El corte es el nodo.** CO-01 repite en una sola sesión todas las ventas y
   gastos de los demás casos (los toma de `src/data`, no los copia) y valida el
   balance por forma de pago.
