@@ -16,10 +16,10 @@ export const CORTE = {
   /** Valores de la tabla de cuadre del Excel; la prueba también los recalcula. */
   esperado: {
     ventas: 13,
-    totalVendido: 5290,
+    totalVendido: 5286,
     efectivo: 1491,
-    tarjeta: 1780,
-    transferencia: 2019,
+    tarjeta: 1756,
+    transferencia: 2039,
     gastos: 332.5,
     esperado: 1658.5,
   },

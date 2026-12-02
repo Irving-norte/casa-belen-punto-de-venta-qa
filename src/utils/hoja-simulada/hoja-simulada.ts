@@ -144,7 +144,9 @@ export class HojaSimulada {
   private readonly script: ScriptCargado
   private readonly respuestas = new Map<string, string>()
   private servidor?: Server
-  private fallas: Array<'error-500' | 'perder-respuesta'> = []
+  private fallas: Array<'error-500' | 'perder-respuesta' | 'colgar-respuesta'> = []
+  /** Respuestas que se empiezan a mandar y nunca terminan (ver colgarSiguienteRespuesta). */
+  private colgadas = new Set<string>()
   private fallasDeCorreo: string[] = []
   /** Correos que mandó el script, en orden. */
   readonly correos: CorreoSimulado[] = []
@@ -293,6 +295,14 @@ export class HojaSimulada {
     this.fallas.push('perder-respuesta')
   }
 
+  /**
+   * La siguiente petición SÍ se procesa y la respuesta empieza a llegar, pero
+   * se queda a la mitad y nunca termina (la señal se cae a media respuesta).
+   */
+  colgarSiguienteRespuesta(): void {
+    this.fallas.push('colgar-respuesta')
+  }
+
   /** El siguiente correo falla como en Google (p. ej. límite diario o falta de permiso). */
   fallarSiguienteCorreo(mensaje = 'Servicio invocado demasiadas veces en un día: email.'): void {
     this.fallasDeCorreo.push(mensaje)
@@ -332,6 +342,11 @@ export class HojaSimulada {
         return
       }
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' })
+      if (this.colgadas.delete(ruta.searchParams.get('user_content_key') ?? '')) {
+        // Manda la mitad y deja la conexión abierta: nunca termina.
+        res.write(contenido.slice(0, Math.floor(contenido.length / 2)))
+        return
+      }
       res.end(contenido)
       return
     }
@@ -362,6 +377,7 @@ export class HojaSimulada {
     // Como Apps Script: 302 a una URL de un solo uso con la respuesta.
     const llave = randomUUID()
     this.respuestas.set(llave, salida.contenido)
+    if (falla === 'colgar-respuesta') this.colgadas.add(llave)
     res.writeHead(302, {
       Location: `/macros/echo?user_content_key=${llave}`,
       'Access-Control-Allow-Origin': '*',

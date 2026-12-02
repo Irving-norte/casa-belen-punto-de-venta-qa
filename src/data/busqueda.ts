@@ -43,7 +43,6 @@ export const BUSQUEDAS: CasoBusqueda[] = [
           'Parafina Malasia miel 1 kg',
           'Parafina Malasia miel ½ kg',
           'Parafina China 1 kg',
-          'Parafina China ½ kg',
         ],
         elegir: { nombre: 'Parafina China 1 kg', precio: 85 },
       },

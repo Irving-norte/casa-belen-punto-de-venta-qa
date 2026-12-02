@@ -1,7 +1,7 @@
 import { CAMBIOS_DE_CATALOGO, CERA_EN_KILOS, CONTEOS, GASTOS, MECHERO, PIGMENTO_ROJO, VENTAS_GENERAL } from '@/data'
 import { NOMBRE_HOJA, expect, rutaDeEnlace, test } from '@/fixtures/hoja'
 import { registrarGastos, registrarVenta } from '@/flows'
-import { URL_QA, urlDePruebas } from '@/constants'
+import { CATALOGO_INICIAL, URL_QA, urlDePruebas } from '@/constants'
 import { HojaSimulada, appServidaLocalmente, hayAppsScript } from '@/utils/hoja-simulada'
 import { formatear } from '@/utils'
 
@@ -40,7 +40,7 @@ test.describe('Sincronización con la hoja', () => {
       await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
       await expect(app.sincronizacion.pendientes).toHaveText('Nada, todo está en la hoja')
       await expect(app.sincronizacion.catalogo).toHaveAttribute('data-origen', 'hoja')
-      await expect(app.sincronizacion.catalogo).toContainText('De la hoja: 206 productos')
+      await expect(app.sincronizacion.catalogo).toContainText(`De la hoja: ${CATALOGO_INICIAL.productos} productos`)
       expect(hoja.peticiones.map((p) => p.accion)).toEqual(['estado', 'sincronizar'])
       expect(hoja.peticiones.every((p) => p.entorno === 'qa')).toBe(true)
     })
@@ -243,8 +243,10 @@ test.describe('Sincronización con la hoja', () => {
       await page.goto(rutaDeEnlace(hoja.vincular('qa').enlace))
       await app.vincular.vincular.click()
       await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
-      // 206 − desactivado − con error + nuevo
-      await expect(app.sincronizacion.catalogo).toContainText('De la hoja: 205 productos')
+      // Catálogo inicial − desactivado − con error + nuevo
+      await expect(app.sincronizacion.catalogo).toContainText(
+        `De la hoja: ${CATALOGO_INICIAL.productos - 2 + 1} productos`,
+      )
       await expect(app.sincronizacion.erroresCatalogo).toContainText(conError.mensaje)
     })
 
@@ -394,6 +396,39 @@ test.describe('Sincronización con la hoja', () => {
       await page.goto('./#/')
       await vender.categoria(producto.categoria).click()
       await expect(vender.existenciaDe(producto.nombre)).toHaveText(`Quedan ${queda} kg`)
+    })
+  })
+  test('SI-11 Si la respuesta se queda a la mitad, no se queda en «Sincronizando…»', async ({
+    app,
+    hoja,
+    hojaVinculada,
+    page,
+  }) => {
+    void hojaVinculada
+    await app.sincronizacion.abrir()
+    await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
+    // Reloj simulado: los 45 s de espera máxima pasan sin esperarlos.
+    await page.clock.install()
+
+    await test.step('La hoja contesta a medias y la conexión se queda abierta', async () => {
+      hoja.colgarSiguienteRespuesta()
+      const antes = hoja.peticiones.length
+      await app.sincronizacion.sincronizarAhora.click()
+      await expect(app.navegacion.estadoHoja).toHaveText('Sincronizando…')
+      // La petición ya llegó: el límite de espera de la app ya está corriendo.
+      await expect.poll(() => hoja.peticiones.length).toBe(antes + 1)
+    })
+
+    await test.step('Pasado el límite se avisa en vez de esperar para siempre', async () => {
+      await page.clock.runFor(46_000)
+      await expect(app.navegacion.estadoHoja).toHaveText('Error con la hoja')
+      await expect(app.sincronizacion.error).toContainText('La hoja tardó demasiado en contestar')
+    })
+
+    await test.step('Al reintentar se recupera', async () => {
+      await app.sincronizacion.sincronizarAhora.click()
+      await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
+      await expect(app.sincronizacion.error).toHaveCount(0)
     })
   })
 })

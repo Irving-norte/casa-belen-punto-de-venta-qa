@@ -27,7 +27,7 @@ export const CONTEOS = {
 
 export const MECHERO: ProductoCaso = { nombre: 'Mechero', categoria: 'Complementos de escamada', precio: 95 }
 export const PIGMENTO_ROJO: ProductoCaso = {
-  nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 35, variante: 'Rojo',
+  nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 45, variante: 'Rojo',
 }
 
 /**
