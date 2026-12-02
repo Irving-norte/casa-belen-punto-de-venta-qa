@@ -1,7 +1,7 @@
 import { CAMBIOS_DE_CATALOGO, CERA_EN_KILOS, CONTEOS, GASTOS, MECHERO, PIGMENTO_ROJO, VENTAS_GENERAL } from '@/data'
 import { NOMBRE_HOJA, expect, rutaDeEnlace, test } from '@/fixtures/hoja'
 import { registrarGastos, registrarVenta } from '@/flows'
-import { URL_QA, urlDePruebas } from '@/constants'
+import { CATALOGO_INICIAL, URL_QA, urlDePruebas } from '@/constants'
 import { HojaSimulada, appServidaLocalmente, hayAppsScript } from '@/utils/hoja-simulada'
 import { formatear } from '@/utils'
 
@@ -40,7 +40,7 @@ test.describe('Sincronización con la hoja', () => {
       await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
       await expect(app.sincronizacion.pendientes).toHaveText('Nada, todo está en la hoja')
       await expect(app.sincronizacion.catalogo).toHaveAttribute('data-origen', 'hoja')
-      await expect(app.sincronizacion.catalogo).toContainText('De la hoja: 206 productos')
+      await expect(app.sincronizacion.catalogo).toContainText(`De la hoja: ${CATALOGO_INICIAL.productos} productos`)
       expect(hoja.peticiones.map((p) => p.accion)).toEqual(['estado', 'sincronizar'])
       expect(hoja.peticiones.every((p) => p.entorno === 'qa')).toBe(true)
     })
@@ -243,8 +243,10 @@ test.describe('Sincronización con la hoja', () => {
       await page.goto(rutaDeEnlace(hoja.vincular('qa').enlace))
       await app.vincular.vincular.click()
       await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
-      // 206 − desactivado − con error + nuevo
-      await expect(app.sincronizacion.catalogo).toContainText('De la hoja: 205 productos')
+      // Catálogo inicial − desactivado − con error + nuevo
+      await expect(app.sincronizacion.catalogo).toContainText(
+        `De la hoja: ${CATALOGO_INICIAL.productos - 2 + 1} productos`,
+      )
       await expect(app.sincronizacion.erroresCatalogo).toContainText(conError.mensaje)
     })
 

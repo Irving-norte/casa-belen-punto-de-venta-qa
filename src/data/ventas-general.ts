@@ -41,13 +41,13 @@ export const VENTAS_GENERAL: CasoVenta[] = [
     productos: [
       { nombre: 'Cirio', categoria: 'Variables', precio: 180, capturado: true },
       { nombre: 'Menta', categoria: 'Aromas ¼ L', precio: 430 },
-      { nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 35, variante: 'Rojo' },
+      { nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 45, variante: 'Rojo' },
       { nombre: 'Ficha estrella', categoria: 'Pabilos', precio: 45 },
     ],
     aumentar: { producto: 'Pigmento líquido 10 ml', cantidad: 2 },
     quitar: 'Ficha estrella',
     pagos: [{ forma: 'Transferencia', referencia: 'SPEI 88231' }],
-    esperado: { total: 680, cambio: 0 },
+    esperado: { total: 700, cambio: 0 },
   },
   {
     id: 'VG-04',
@@ -81,10 +81,10 @@ export const VENTAS_GENERAL: CasoVenta[] = [
       },
       { nombre: 'Pino Navideño', categoria: 'Temporada 30 ml', precio: 53 },
       { nombre: 'Frasco ámbar con tapa 230 ml', categoria: 'Frascos', precio: 37 },
-      { nombre: 'Pigmento sólido dorado', categoria: 'Pigmentos', precio: 40 },
+      { nombre: 'Mica dorada', categoria: 'Pigmentos', precio: 40 },
     ],
     aumentar: { producto: 'Frasco ámbar con tapa 230 ml', cantidad: 3 },
-    quitar: 'Pigmento sólido dorado',
+    quitar: 'Mica dorada',
     pagos: [
       { forma: 'Tarjeta', entregado: 300, referencia: '9012' },
       { forma: 'Transferencia', referencia: 'SPEI 55120' },

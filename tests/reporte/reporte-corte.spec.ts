@@ -16,7 +16,7 @@ import { CORREO_DUENA, ERROR_SIN_PERMISO_DE_CORREO, appServidaLocalmente, hayApp
 
 const VG_03 = VENTAS_GENERAL.find((c) => c.id === 'VG-03')!
 
-/** Venta VG-03 (transferencia de $680) y cierre de caja contando `contado` en efectivo. */
+/** Venta VG-03 (transferencia de $700) y cierre de caja contando `contado` en efectivo. */
 async function venderYCerrar(app: Pantallas, contado: number): Promise<VentaEsperada> {
   const venta = await registrarVenta(app, VG_03, null, { imprimirTicket: false, revisarVentasDelDia: false })
   await cerrarCaja(app, contado)
@@ -32,7 +32,7 @@ async function cerrarCaja(app: Pantallas, contado: number): Promise<void> {
   })
 }
 
-/** Renglón del correo para una línea de la venta: «2 × Pigmento líquido 10 ml · Rojo — $70». */
+/** Renglón del correo para una línea de la venta: «2 × Pigmento líquido 10 ml · Rojo — $90». */
 function renglonDeProducto(l: VentaEsperada['lineas'][number]): string {
   return `${l.cantidad} × ${l.nombre}${l.variante ? ` · ${l.variante}` : ''} — ${formatear(l.cantidad * l.precio)}`
 }

@@ -12,13 +12,13 @@ export const VENTA_NOMBRES_LARGOS: CasoVenta = {
   productos: [
     { nombre: 'Lámina de cera de abeja (24 x 40 cm)', categoria: 'Ceras', precio: 45 },
     { nombre: 'Soya APF ½ kg', categoria: 'Ceras', precio: 75 },
-    { nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 35, variante: 'Amarillo' },
+    { nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 45, variante: 'Amarillo' },
     { nombre: 'Frasco ámbar con tapa 230 ml', categoria: 'Frascos', precio: 37 },
   ],
   aumentar: { producto: 'Lámina de cera de abeja (24 x 40 cm)', cantidad: 10 },
   quitar: 'Frasco ámbar con tapa 230 ml',
   pagos: [{ forma: 'Efectivo', entregado: 600 }],
-  esperado: { total: 560, cambio: 40 },
+  esperado: { total: 570, cambio: 30 },
 }
 
 /** Renglones de productos de TI-04, escritos a mano: así deben salir en papel. */
@@ -29,8 +29,8 @@ export const PRODUCTOS_NOMBRES_LARGOS = {
     '10 × $45.00 c/u',
     '1 × Soya APF ½ kg                         $75.00',
     '1 × $75.00 c/u',
-    '1 × Pigmento líquido 10 ml (Amarillo)     $35.00',
-    '1 × $35.00 c/u',
+    '1 × Pigmento líquido 10 ml (Amarillo)     $45.00',
+    '1 × $45.00 c/u',
   ],
   angostoSinAcentos: [
     '10 x Lamina de cera de abeja (24 x $450.00',
@@ -38,8 +38,8 @@ export const PRODUCTOS_NOMBRES_LARGOS = {
     '10 x $45.00 c/u',
     '1 x Soya APF 1/2 kg                 $75.00',
     '1 x $75.00 c/u',
-    '1 x Pigmento liquido 10 ml          $35.00',
+    '1 x Pigmento liquido 10 ml          $45.00',
     '    (Amarillo)',
-    '1 x $35.00 c/u',
+    '1 x $45.00 c/u',
   ],
 }

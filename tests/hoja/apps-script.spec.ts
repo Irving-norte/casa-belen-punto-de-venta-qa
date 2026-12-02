@@ -5,7 +5,7 @@ import {
   ventaRegistro,
   type LineaRegistro,
 } from '@/factories/registros-hoja'
-import { TEXTOS } from '@/constants'
+import { CATALOGO_INICIAL, TEXTOS } from '@/constants'
 import {
   CORREO_DUENA,
   ERROR_SIN_PERMISO_DE_CORREO,
@@ -74,7 +74,7 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.libro.getSheets().map((p) => p.getName())).toEqual(PESTANAS)
     expect(hoja.libro.zonaHoraria).toBe('America/Mexico_City')
     expect(hoja.libro.getSpreadsheetLocale()).toBe('es_MX')
-    expect(resumen).toMatchObject({ categorias: 16, productos: 206, errores: [] })
+    expect(resumen).toMatchObject({ ...CATALOGO_INICIAL, errores: [] })
 
     const existencias = hoja.renglones('Existencias')
     const claves = existencias.map((r) => r.Clave)
@@ -84,11 +84,14 @@ test.describe('Hoja · Apps Script', () => {
     expect(claves.filter((c) => c === 'Soya APF')).toHaveLength(1)
     expect(existencias.find((r) => r.Clave === 'Soya APF')).toMatchObject({ Artículo: 'Soya APF', Unidad: 'kg', Existencia: 0 })
     expect(existencias.find((r) => r.Clave === 'variables-cirio')).toMatchObject({ Artículo: 'Cirio', Unidad: 'pieza' })
+    // Micas por pieza (como los pigmentos sólidos); pabilo en carrete por metro.
+    expect(existencias.find((r) => r.Clave === 'pigmentos-mica-tornasol')).toMatchObject({ Unidad: 'pieza' })
+    expect(existencias.find((r) => r.Clave === 'Pabilo #8')).toMatchObject({ Artículo: 'Pabilo #8', Unidad: 'm' })
     expect(claves.some((c) => String(c).startsWith('ceras-soya'))).toBe(false)
 
     // Repetir no duplica nada y no cambia el entorno.
     hoja.preparar('qa')
-    expect(hoja.renglones('Productos')).toHaveLength(206)
+    expect(hoja.renglones('Productos')).toHaveLength(CATALOGO_INICIAL.productos)
     expect(hoja.renglones('Existencias')).toHaveLength(existencias.length)
     expect(() => hoja.preparar('produccion')).toThrow(/ya está preparada como qa/)
   })
@@ -292,7 +295,7 @@ test.describe('Hoja · Apps Script', () => {
     expect(claves).toContain('pigmentos-pigmento-liquido-10-ml | Verde')
     expect(claves).toContain('aromas-30-maracuya')
     expect(hoja.existencia('aromas-30-maracuya')).toBe(0)
-    expect(productos).toHaveLength(206 - 2 + 1)
+    expect(productos).toHaveLength(CATALOGO_INICIAL.productos - 2 + 1)
   })
 
   test('HS-09 El texto que manda la tablet nunca se vuelve fórmula', () => {
@@ -632,7 +635,7 @@ test.describe('Hoja · Apps Script', () => {
     hoja.editarProducto('ceras-soya-bpf-1-kg', 'Descuenta', '1,5 kg')
     hoja.editarProducto('ceras-soya-bpf-kg', 'Descuenta', '½ kg')
     hoja.editarProducto('ceras-cera-de-abeja-1-kg', 'Descuenta', '250 g')
-    hoja.editarProducto('ceras-parafina-china-kg', 'Descuenta', 0.5) // ¿kilos o gramos? Se pide aclararlo.
+    hoja.editarProducto('ceras-cera-flotante-kg', 'Descuenta', 0.5) // ¿kilos o gramos? Se pide aclararlo.
     hoja.editarProducto('complementos-mechero', 'Descuenta', '1 kg') // se cuenta por pieza
     hoja.teclearEnExistencias('Cera nieve', 'Unidad', ' Kilos ') // como sea que la escriban
     hoja.capturar('Cera nieve', { conteo: 12.5 })
@@ -649,10 +652,10 @@ test.describe('Hoja · Apps Script', () => {
     expect(buscar('ceras-soya-bpf-kg')).toMatchObject({ descuenta: 0.5 })
     expect(buscar('ceras-cera-de-abeja-1-kg')).toMatchObject({ descuenta: 0.25 })
     expect(buscar('ceras-cera-nieve-kg')).toMatchObject({ descuenta: 0.5 })
-    expect(buscar('ceras-parafina-china-kg')).toBeUndefined()
+    expect(buscar('ceras-cera-flotante-kg')).toBeUndefined()
     expect(buscar('complementos-mechero')).toBeUndefined()
     expect(r.catalogo!.errores.map((e) => e.mensaje)).toEqual([
-      'Parafina China ½ kg: «Descuenta» de un artículo por peso va en gramos (1 kg = 1000) o con su unidad, p. ej. «0.5 kg»',
+      'Cera flotante ½ kg: «Descuenta» de un artículo por peso va en gramos (1 kg = 1000) o con su unidad, p. ej. «0.5 kg»',
       'Mechero: «Descuenta» está en kg, pero su existencia se cuenta por pieza: en Existencias cambia su Unidad a kg o g',
     ])
 
@@ -703,5 +706,24 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.existencia('Soya APF')).toBe(23000)
     expect(hoja.existenciasDelScript()['Soya APF']).toEqual({ cantidad: 23000, unidad: 'g' })
     expect(minimo()).toBe(5000)
+  })
+
+  test('HS-20 Pabilo en carrete: se cuenta y se vende por metro', () => {
+    const { hoja, pedir } = hojaLista()
+    const PABILO_8: LineaRegistro = {
+      productoId: 'pabilos-pabilo-8-metro', nombre: 'Pabilo #8 (metro)', categoriaId: 'pabilos', cantidad: 3, precio: 4,
+    }
+    // Llega un carrete: en Entrada van sus metros.
+    hoja.capturar('Pabilo #8', { entrada: 100 })
+    expect(hoja.registrarEntradasYConteos()).toMatchObject({ entradas: 1, errores: [] })
+
+    const r = pedir('sincronizar', { ventas: [ventaRegistro({ folio: 1, lineas: [PABILO_8] })] })
+    expect(r.ok, r.mensaje).toBe(true)
+    // Cada metro vendido descuenta 1 m del carrete.
+    expect(r.catalogo!.productos.find((p) => p.id === PABILO_8.productoId)).toMatchObject({ articulo: 'Pabilo #8' })
+    expect(r.catalogo!.productos.find((p) => p.id === PABILO_8.productoId)).not.toHaveProperty('descuenta')
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Venta').map((m) => [m.Clave, m.Cantidad, m.Unidad]))
+      .toEqual([['Pabilo #8', -3, 'm']])
+    expect(r.existencias?.['Pabilo #8']).toEqual({ cantidad: 97, unidad: 'm' })
   })
 })
