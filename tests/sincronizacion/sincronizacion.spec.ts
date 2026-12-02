@@ -1,4 +1,4 @@
-import { CAMBIOS_DE_CATALOGO, CONTEOS, GASTOS, MECHERO, PIGMENTO_ROJO, VENTAS_GENERAL } from '@/data'
+import { CAMBIOS_DE_CATALOGO, CERA_EN_KILOS, CONTEOS, GASTOS, MECHERO, PIGMENTO_ROJO, VENTAS_GENERAL } from '@/data'
 import { NOMBRE_HOJA, expect, rutaDeEnlace, test } from '@/fixtures/hoja'
 import { registrarGastos, registrarVenta } from '@/flows'
 import { URL_QA, urlDePruebas } from '@/constants'
@@ -352,6 +352,48 @@ test.describe('Sincronización con la hoja', () => {
       await app.sincronizacion.abrir()
       await expect(app.sincronizacion.pendientes).toHaveText('1 venta esperando a que la tablet se vincule.')
       expect(hoja.renglones('Ventas')).toHaveLength(0)
+    })
+  })
+
+  test('SI-10 Ceras en kilos: vender ½ kg descuenta 0.5 kg en la tablet y en la hoja', async ({
+    app,
+    hoja,
+    page,
+    cajaAbierta,
+  }) => {
+    void cajaAbierta
+    const { clave, conteo, producto, otraPresentacion, queda } = CERA_EN_KILOS
+    await test.step(`Conteo de ${conteo} kg en la hoja y vincular`, async () => {
+      hoja.capturar(clave, { conteo })
+      expect(hoja.registrarEntradasYConteos()).toMatchObject({ ajustes: 1, errores: [] })
+      await page.goto(rutaDeEnlace(hoja.vincular('qa').enlace))
+      await app.vincular.vincular.click()
+      await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
+      await page.goto('./#/')
+    })
+
+    const { vender } = app
+    await test.step('Las dos presentaciones muestran el mismo costal en kilos', async () => {
+      await vender.categoria(producto.categoria).click()
+      await expect(vender.existenciaDe(producto.nombre)).toHaveText(`Quedan ${conteo} kg`)
+      await expect(vender.existenciaDe(otraPresentacion)).toHaveText(`Quedan ${conteo} kg`)
+    })
+
+    await test.step('Vender ½ kg descuenta 0.5 kg en la hoja', async () => {
+      await vender.agregar(producto)
+      await vender.cobrar.click()
+      await app.cobrar.pagar({ forma: 'Efectivo' })
+      await app.cobrar.terminarVenta()
+      await expect.poll(() => hoja.existencia(clave)).toBe(queda)
+      await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
+      expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Venta').map((m) => [m.Clave, m.Cantidad, m.Unidad]))
+        .toEqual([[clave, -0.5, 'kg']])
+    })
+
+    await test.step('La tablet también dice lo que queda en kilos', async () => {
+      await page.goto('./#/')
+      await vender.categoria(producto.categoria).click()
+      await expect(vender.existenciaDe(producto.nombre)).toHaveText(`Quedan ${queda} kg`)
     })
   })
 })

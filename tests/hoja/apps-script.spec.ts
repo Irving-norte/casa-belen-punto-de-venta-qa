@@ -78,11 +78,11 @@ test.describe('Hoja · Apps Script', () => {
 
     const existencias = hoja.renglones('Existencias')
     const claves = existencias.map((r) => r.Clave)
-    // Pigmentos por color; ceras por artículo en gramos (1 kg y ½ kg comparten).
+    // Pigmentos por color; ceras por artículo en kilos (1 kg y ½ kg comparten).
     expect(claves).toContain('pigmentos-pigmento-liquido-10-ml | Azul')
     expect(claves).toContain('pigmentos-pigmento-en-polvo-3-g')
     expect(claves.filter((c) => c === 'Soya APF')).toHaveLength(1)
-    expect(existencias.find((r) => r.Clave === 'Soya APF')).toMatchObject({ Artículo: 'Soya APF', Unidad: 'g', Existencia: 0 })
+    expect(existencias.find((r) => r.Clave === 'Soya APF')).toMatchObject({ Artículo: 'Soya APF', Unidad: 'kg', Existencia: 0 })
     expect(existencias.find((r) => r.Clave === 'variables-cirio')).toMatchObject({ Artículo: 'Cirio', Unidad: 'pieza' })
     expect(claves.some((c) => String(c).startsWith('ceras-soya'))).toBe(false)
 
@@ -152,15 +152,15 @@ test.describe('Hoja · Apps Script', () => {
       ['Efectivo', 235, ''],
     ])
     expect(hoja.renglones('Movimientos').map((m) => [m.Tipo, m.Clave, m.Cantidad, m.Unidad, m.Referencia])).toEqual([
-      ['Venta', 'Soya APF', -2000, 'g', 'Venta #7'],
-      ['Venta', 'Soya APF', -500, 'g', 'Venta #7'],
+      ['Venta', 'Soya APF', -2, 'kg', 'Venta #7'],
+      ['Venta', 'Soya APF', -0.5, 'kg', 'Venta #7'],
       ['Venta', 'pigmentos-pigmento-liquido-10-ml | Azul', -3, 'pieza', 'Venta #7'],
       ['Venta', 'complementos-mechero', -1, 'pieza', 'Venta #7'],
     ])
 
     // La fórmula de la hoja y lo que recibe la tablet dicen lo mismo.
-    expect(hoja.existencia('Soya APF')).toBe(-2500)
-    expect(r.existencias?.['Soya APF']).toEqual({ cantidad: -2500, unidad: 'g' })
+    expect(hoja.existencia('Soya APF')).toBe(-2.5)
+    expect(r.existencias?.['Soya APF']).toEqual({ cantidad: -2.5, unidad: 'kg' })
     expect(r.existencias?.['pigmentos-pigmento-liquido-10-ml | Azul']).toEqual({ cantidad: -3, unidad: 'pieza' })
     // Sin movimientos la hoja no sabe cuánto hay: no se manda (la tablet no muestra nada).
     expect(r.existencias).not.toHaveProperty(['pigmentos-pigmento-liquido-10-ml | Rojo'])
@@ -181,7 +181,7 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.renglones('Pagos')).toHaveLength(1)
     expect(hoja.renglones('Movimientos')).toHaveLength(1)
     expect(hoja.renglones('Gastos')).toHaveLength(1)
-    expect(hoja.existencia('Soya APF')).toBe(-2000)
+    expect(hoja.existencia('Soya APF')).toBe(-2)
   })
 
   test('HS-05 Una venta inválida se rechaza sin detener las demás', () => {
@@ -225,9 +225,9 @@ test.describe('Hoja · Apps Script', () => {
 
   test('HS-07 Entradas y conteos se vuelven movimientos y se limpian', () => {
     const { hoja, pedir } = hojaLista()
-    pedir('sincronizar', { ventas: [ventaRegistro({ folio: 1, lineas: [SOYA_1KG] })] }) // Soya: −2000 g
+    pedir('sincronizar', { ventas: [ventaRegistro({ folio: 1, lineas: [SOYA_1KG] })] }) // Soya: −2 kg
 
-    hoja.capturar('Soya APF', { entrada: 25000, nota: 'Costal nuevo' })
+    hoja.capturar('Soya APF', { entrada: 25, nota: 'Costal nuevo' })
     hoja.capturar('variables-cirio', { conteo: 12 })
     hoja.capturar('complementos-mechero', { conteo: 0 })
     hoja.capturar('frascos-frasco-con-tapa-170-ml', { entrada: -4 })
@@ -238,13 +238,13 @@ test.describe('Hoja · Apps Script', () => {
     expect(r.errores).toEqual([
       expect.objectContaining({ mensaje: 'Frasco con tapa 170 ml: la entrada debe ser mayor a cero' }),
     ])
-    expect(hoja.existencia('Soya APF')).toBe(23000)
+    expect(hoja.existencia('Soya APF')).toBe(23)
     expect(hoja.existencia('variables-cirio')).toBe(12)
     // En el orden de la pestaña Existencias (Variables va antes que Ceras).
     // Un conteo sin diferencia también queda registrado (ajuste de 0).
     expect(hoja.renglones('Movimientos').slice(1).map((m) => [m.Tipo, m.Clave, m.Cantidad, m.Nota])).toEqual([
       ['Ajuste', 'variables-cirio', 12, 'Conteo: 12'],
-      ['Entrada', 'Soya APF', 25000, 'Costal nuevo'],
+      ['Entrada', 'Soya APF', 25, 'Costal nuevo'],
       ['Ajuste', 'complementos-mechero', 0, 'Conteo: 0'],
     ])
     expect(hoja.existenciasDelScript()['complementos-mechero']).toEqual({ cantidad: 0, unidad: 'pieza' })
@@ -275,7 +275,9 @@ test.describe('Hoja · Apps Script', () => {
     expect(buscar('aromas-30-vainilla')?.precio).toEqual({ tipo: 'fijo', centavos: 5500 })
     expect(buscar('complementos-mechero')?.precio).toEqual({ tipo: 'tarifas', general: 9500, alumno: 8000 })
     expect(buscar('variables-cirio')?.precio).toEqual({ tipo: 'variable', minimo: 2000, maximo: 30000 })
-    expect(buscar('ceras-soya-apf-kg')).toMatchObject({ articulo: 'Soya APF', descuenta: 500 })
+    // Las ceras van en kilos: «Descuenta» de la hoja («0.5 kg») llega ya en la unidad de su existencia.
+    expect(buscar('ceras-soya-apf-kg')).toMatchObject({ articulo: 'Soya APF', descuenta: 0.5 })
+    expect(buscar('ceras-soya-apf-1-kg')).not.toHaveProperty('descuenta')
     expect(buscar('velas-vela-de-punta-chica')).toBeUndefined()
     expect(buscar('aromas-30-cereza')).toBeUndefined()
     // Producto nuevo: el script le pone ID y lo escribe en la hoja.
@@ -311,7 +313,7 @@ test.describe('Hoja · Apps Script', () => {
     const r = pedir('sincronizar', { ventas })
     expect(r.ok, r.mensaje).toBe(true)
     expect(hoja.renglones('Movimientos')).toHaveLength(1040)
-    expect(hoja.existencia('Soya APF')).toBe(-260 * 2500)
+    expect(hoja.existencia('Soya APF')).toBe(-260 * 2.5)
   })
 
   test('HS-11 Las fórmulas de Existencias funcionan aunque la hoja use coma decimal (España)', () => {
@@ -616,5 +618,90 @@ test.describe('Hoja · Apps Script', () => {
     })
     pedir('sincronizar', { cajas: [otra] })
     expect(hoja.correos[1]!.asunto).toBe('Corte 30 dic 2026 – 2 ene 2027 · $0 · Diferencia $0')
+  })
+  test('HS-18 Ceras en kilos: «Descuenta» con unidad o en gramos se convierte a la Unidad; lo ambiguo marca error', () => {
+    const { hoja, pedir } = hojaLista()
+    // Así viene el catálogo inicial: con la unidad escrita.
+    const descuentaEnHoja = (id: string) => hoja.renglones('Productos').find((p) => p.ID === id)!.Descuenta
+    expect(descuentaEnHoja('ceras-soya-apf-1-kg')).toBe('1 kg')
+    expect(descuentaEnHoja('ceras-soya-apf-kg')).toBe('0.5 kg')
+
+    // Como quedó la hoja de pruebas de la tienda: Unidad kg con Descuenta en gramos.
+    hoja.editarProducto('ceras-soya-apf-1-kg', 'Descuenta', 1000)
+    hoja.editarProducto('ceras-soya-apf-kg', 'Descuenta', 500)
+    hoja.editarProducto('ceras-soya-bpf-1-kg', 'Descuenta', '1,5 kg')
+    hoja.editarProducto('ceras-soya-bpf-kg', 'Descuenta', '½ kg')
+    hoja.editarProducto('ceras-cera-de-abeja-1-kg', 'Descuenta', '250 g')
+    hoja.editarProducto('ceras-parafina-china-kg', 'Descuenta', 0.5) // ¿kilos o gramos? Se pide aclararlo.
+    hoja.editarProducto('complementos-mechero', 'Descuenta', '1 kg') // se cuenta por pieza
+    hoja.teclearEnExistencias('Cera nieve', 'Unidad', ' Kilos ') // como sea que la escriban
+    hoja.capturar('Cera nieve', { conteo: 12.5 })
+    hoja.registrarEntradasYConteos()
+
+    const r = pedir('sincronizar', {
+      ventas: [ventaRegistro({ folio: 1, lineas: [{ ...SOYA_1KG, cantidad: 1 }, SOYA_MEDIO] })],
+    })
+    expect(r.ok, r.mensaje).toBe(true)
+    const buscar = (id: string) => r.catalogo!.productos.find((p) => p.id === id)
+    expect(buscar('ceras-soya-apf-1-kg')).not.toHaveProperty('descuenta')
+    expect(buscar('ceras-soya-apf-kg')).toMatchObject({ descuenta: 0.5 })
+    expect(buscar('ceras-soya-bpf-1-kg')).toMatchObject({ descuenta: 1.5 })
+    expect(buscar('ceras-soya-bpf-kg')).toMatchObject({ descuenta: 0.5 })
+    expect(buscar('ceras-cera-de-abeja-1-kg')).toMatchObject({ descuenta: 0.25 })
+    expect(buscar('ceras-cera-nieve-kg')).toMatchObject({ descuenta: 0.5 })
+    expect(buscar('ceras-parafina-china-kg')).toBeUndefined()
+    expect(buscar('complementos-mechero')).toBeUndefined()
+    expect(r.catalogo!.errores.map((e) => e.mensaje)).toEqual([
+      'Parafina China ½ kg: «Descuenta» de un artículo por peso va en gramos (1 kg = 1000) o con su unidad, p. ej. «0.5 kg»',
+      'Mechero: «Descuenta» está en kg, pero su existencia se cuenta por pieza: en Existencias cambia su Unidad a kg o g',
+    ])
+
+    // 1 kg + ½ kg = 1.5 kg (no 1,500).
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Venta').map((m) => [m.Clave, m.Cantidad, m.Unidad]))
+      .toEqual([['Soya APF', -1, 'kg'], ['Soya APF', -0.5, 'kg']])
+    expect(r.existencias?.['Soya APF']).toEqual({ cantidad: -1.5, unidad: 'kg' })
+    expect(r.existencias?.['Cera nieve']).toEqual({ cantidad: 12.5, unidad: 'kg' })
+  })
+
+  test('HS-19 Cambiar la Unidad de g a kg (o al revés) convierte lo que había y el Mínimo, una sola vez', () => {
+    const { hoja, pedir } = hojaLista()
+    const minimo = () => hoja.renglones('Existencias').find((e) => e.Clave === 'Soya APF')!.Mínimo
+    const cambios = () => hoja.renglones('Movimientos').filter((m) => String(m.Nota).startsWith('Cambio de unidad'))
+
+    // Una hoja que llevaba la soya en gramos: «0.5 kg» descuenta 500 g.
+    hoja.teclearEnExistencias('Soya APF', 'Unidad', 'g')
+    hoja.capturar('Soya APF', { conteo: 25000, minimo: 5000 })
+    expect(hoja.registrarEntradasYConteos()).toMatchObject({ ajustes: 1, convertidas: 0 })
+    let r = pedir('sincronizar', { ventas: [ventaRegistro({ folio: 1, lineas: [SOYA_MEDIO] })] })
+    expect(r.existencias?.['Soya APF']).toEqual({ cantidad: 24500, unidad: 'g' })
+    expect(cambios()).toHaveLength(0)
+
+    // Se cambia a kg a mano: antes de descontar la siguiente venta, lo que había pasa a kilos.
+    hoja.teclearEnExistencias('Soya APF', 'Unidad', 'kg')
+    r = pedir('sincronizar', { ventas: [ventaRegistro({ folio: 2, lineas: [SOYA_1KG] })] }) // 2 × 1 kg
+    expect(hoja.renglones('Movimientos').slice(-2).map((m) => [m.Tipo, m.Cantidad, m.Unidad, m.Nota])).toEqual([
+      ['Ajuste', -24475.5, 'kg', 'Cambio de unidad: 24,500 g = 24.5 kg'],
+      ['Venta', -2, 'kg', ''],
+    ])
+    expect(hoja.existencia('Soya APF')).toBe(22.5)
+    expect(r.existencias?.['Soya APF']).toEqual({ cantidad: 22.5, unidad: 'kg' })
+    expect(minimo()).toBe(5)
+
+    // Sincronizar otra vez no vuelve a convertir.
+    pedir('sincronizar', {})
+    expect(cambios()).toHaveLength(1)
+    expect(hoja.existencia('Soya APF')).toBe(22.5)
+
+    // De regreso a gramos con Registrar entradas y conteos: la entrada ya viene en gramos.
+    hoja.teclearEnExistencias('Soya APF', 'Unidad', 'gramos')
+    hoja.capturar('Soya APF', { entrada: 500 })
+    expect(hoja.registrarEntradasYConteos()).toMatchObject({ entradas: 1, convertidas: 1, errores: [] })
+    expect(cambios().map((m) => m.Nota)).toEqual([
+      'Cambio de unidad: 24,500 g = 24.5 kg',
+      'Cambio de unidad: 22.5 kg = 22,500 g',
+    ])
+    expect(hoja.existencia('Soya APF')).toBe(23000)
+    expect(hoja.existenciasDelScript()['Soya APF']).toEqual({ cantidad: 23000, unidad: 'g' })
+    expect(minimo()).toBe(5000)
   })
 })

@@ -87,7 +87,14 @@ export interface RespuestaHoja {
 interface ScriptCargado extends Context {
   doPost(e: { postData: { contents: string; type: string } }): { contenido: string }
   prepararHoja(entorno: EntornoHoja): { categorias: number; productos: number; existencias: number; errores: unknown[] }
-  registrarEntradasYConteos(): { entradas: number; ajustes: number; sinDiferencia: number; errores: unknown[] }
+  registrarEntradasYConteos(): {
+    entradas: number
+    ajustes: number
+    sinDiferencia: number
+    /** Renglones que cambiaron de unidad (g ↔ kg) y se convirtieron antes de registrar. */
+    convertidas: number
+    errores: unknown[]
+  }
   avisoDeConteo(ahora: Date): string
   describirMomento(fecha: Date, ahora: Date): string
   calcularExistencias(): Record<string, { cantidad: number; unidad: string }>
