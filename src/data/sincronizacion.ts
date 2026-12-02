@@ -22,10 +22,22 @@ export const CONTEOS = {
   escamador: { clave: 'complementos-escamador', conteo: 0 },
   pigmentoAzul: { clave: 'pigmentos-pigmento-liquido-10-ml | Azul', conteo: 1 },
   pigmentoRojo: { clave: 'pigmentos-pigmento-liquido-10-ml | Rojo', conteo: 0 },
-  soya: { clave: 'Soya APF', conteo: 1500 },
+  soya: { clave: 'Soya APF', conteo: 1.5 },
 } as const
 
 export const MECHERO: ProductoCaso = { nombre: 'Mechero', categoria: 'Complementos de escamada', precio: 95 }
 export const PIGMENTO_ROJO: ProductoCaso = {
   nombre: 'Pigmento líquido 10 ml', categoria: 'Pigmentos', precio: 35, variante: 'Rojo',
 }
+
+/**
+ * SI-10 · Ceras en kilos: el costal se cuenta en kg y vender «½ kg» descuenta
+ * 0.5 (no 500) en la tablet y en la hoja.
+ */
+export const CERA_EN_KILOS = {
+  clave: 'Soya APF',
+  conteo: 500,
+  producto: { nombre: 'Soya APF ½ kg', categoria: 'Ceras', precio: 75 } satisfies ProductoCaso,
+  otraPresentacion: 'Soya APF 1 kg',
+  queda: 499.5,
+} as const

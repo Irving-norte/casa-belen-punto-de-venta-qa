@@ -20,6 +20,15 @@ export type EntornoHoja = 'produccion' | 'qa'
 /** Cuenta dueña de la hoja simulada: a donde «llegan» los reportes por correo. */
 export const CORREO_DUENA = 'duena.qa@example.com'
 
+/**
+ * Lo que contesta Google cuando el script no tiene el permiso de correo (nunca
+ * se autorizó o se desmarcó en la pantalla de permisos). Tal cual lo vio Irving.
+ */
+export const ERROR_SIN_PERMISO_DE_CORREO =
+  'No tienes permiso para llamar a MailApp.sendEmail. Permisos necesarios: ' +
+  'https://www.googleapis.com/auth/script.send_mail. Para obtener más información, consulta ' +
+  'https://developers.google.com/apps-script/guides/support/troubleshooting#authorization-is'
+
 /** Un correo que el script «mandó» (MailApp simulado: nunca sale a internet). */
 export interface CorreoSimulado {
   para: string
@@ -78,7 +87,14 @@ export interface RespuestaHoja {
 interface ScriptCargado extends Context {
   doPost(e: { postData: { contents: string; type: string } }): { contenido: string }
   prepararHoja(entorno: EntornoHoja): { categorias: number; productos: number; existencias: number; errores: unknown[] }
-  registrarEntradasYConteos(): { entradas: number; ajustes: number; sinDiferencia: number; errores: unknown[] }
+  registrarEntradasYConteos(): {
+    entradas: number
+    ajustes: number
+    sinDiferencia: number
+    /** Renglones que cambiaron de unidad (g ↔ kg) y se convirtieron antes de registrar. */
+    convertidas: number
+    errores: unknown[]
+  }
   avisoDeConteo(ahora: Date): string
   describirMomento(fecha: Date, ahora: Date): string
   calcularExistencias(): Record<string, { cantidad: number; unidad: string }>
