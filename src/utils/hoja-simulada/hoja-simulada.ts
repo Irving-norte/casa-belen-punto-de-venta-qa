@@ -95,6 +95,18 @@ interface ScriptCargado extends Context {
     convertidas: number
     errores: unknown[]
   }
+  registrarBodega(): {
+    entradas: number
+    ajustes: number
+    sinDiferencia: number
+    convertidas: number
+    errores: { fila: number; mensaje: string }[]
+  }
+  registrarTraspasos(): {
+    registrados: number
+    negativos: string[]
+    errores: { fila: number; mensaje: string }[]
+  }
   avisoDeConteo(ahora: Date): string
   describirMomento(fecha: Date, ahora: Date): string
   calcularExistencias(): Record<string, { cantidad: number; unidad: string }>
@@ -219,6 +231,83 @@ export class HojaSimulada {
   /** Casa Belén → Registrar entradas y conteos. */
   registrarEntradasYConteos() {
     return this.script.registrarEntradasYConteos()
+  }
+
+  /** Casa Belén → Registrar entradas, conteos y traspasos: la parte de la bodega (Entrada y Conteo). */
+  registrarBodega() {
+    return this.script.registrarBodega()
+  }
+
+  /** Casa Belén → Registrar entradas, conteos y traspasos: la parte de los traspasos. */
+  registrarTraspasos() {
+    return this.script.registrarTraspasos()
+  }
+
+  /** Escribe en las columnas Entrada / Conteo / Mínimo de Bodega, como lo haría una persona. */
+  capturarEnBodega(
+    articulo: string,
+    campos: { entrada?: Valor; conteo?: Valor; minimo?: number; nota?: string; unidad?: string },
+  ): void {
+    const pestana = this.pestana('Bodega')
+    const fila = this.buscarFila(pestana, 'Artículo', articulo)
+    const columnas = this.encabezados(pestana)
+    const poner = (encabezado: string, valor: Valor | undefined) => {
+      if (valor === undefined) return
+      pestana.escribir(fila, columnas.indexOf(encabezado) + 1, valor)
+    }
+    poner('Entrada', campos.entrada)
+    poner('Conteo', campos.conteo)
+    poner('Mínimo', campos.minimo)
+    poner('Nota', campos.nota)
+    poner('Unidad', campos.unidad)
+  }
+
+  /** Agrega un renglón a Bodega, como cuando alguien escribe un material nuevo (sin fórmulas). */
+  agregarABodega(articulo: string, unidad: string): void {
+    const pestana = this.pestana('Bodega')
+    const fila = pestana.getLastRow() + 1
+    pestana.escribir(fila, 1, articulo)
+    pestana.escribir(fila, 2, unidad)
+  }
+
+  /** Escribe un renglón de Traspasos, como lo haría una persona (Categoría, Producto, Variante, Cantidad, Nota). */
+  agregarTraspaso(t: { categoria?: string; producto: string; variante?: string; cantidad?: Valor; nota?: string }): void {
+    const pestana = this.pestana('Traspasos')
+    const fila = pestana.getLastRow() + 1
+    pestana.escribir(fila, 1, t.categoria ?? '')
+    pestana.escribir(fila, 2, t.producto)
+    pestana.escribir(fila, 3, t.variante ?? '')
+    pestana.escribir(fila, 4, t.cantidad ?? '')
+    pestana.escribir(fila, 5, t.nota ?? '')
+  }
+
+  /** Edita una celda de un renglón de Equivalencias (se busca por Producto o, si no hay, por Categoría). */
+  editarEquivalencia(producto: string, encabezado: string, valor: Valor): void {
+    const pestana = this.pestana('Equivalencias')
+    const columnas = this.encabezados(pestana)
+    const ProductoCol = columnas.indexOf('Producto') + 1
+    let fila = 0
+    for (let f = 2; f <= pestana.getLastRow(); f++) if (String(pestana.leer(f, ProductoCol)) === producto) fila = f
+    if (!fila) throw new Error(`No hay renglón de Equivalencias para «${producto}»`)
+    pestana.escribir(fila, columnas.indexOf(encabezado) + 1, valor)
+  }
+
+  /** Agrega un renglón a Equivalencias. */
+  agregarEquivalencia(e: { categoria?: string; producto?: string; articulo?: string; cantidad?: Valor; nota?: string }): void {
+    const pestana = this.pestana('Equivalencias')
+    const fila = pestana.getLastRow() + 1
+    pestana.escribir(fila, 1, e.categoria ?? '')
+    pestana.escribir(fila, 2, e.producto ?? '')
+    pestana.escribir(fila, 3, e.articulo ?? '')
+    pestana.escribir(fila, 4, e.cantidad ?? '')
+    pestana.escribir(fila, 5, e.nota ?? '')
+  }
+
+  /** Existencia de un artículo de bodega como la muestra la hoja (fórmula de la pestaña Bodega). */
+  existenciaDeBodega(articulo: string): number {
+    const renglon = this.renglones('Bodega').find((r) => r.Artículo === articulo)
+    if (!renglon) throw new Error(`No hay renglón de Bodega para «${articulo}»`)
+    return Number(renglon.Existencia)
   }
 
   /** Texto del aviso que muestra el menú antes de registrar conteos ('' si no hay conteos). */
