@@ -21,7 +21,7 @@ import {
  */
 
 const PESTANAS = ['Productos', 'Categorías', 'Existencias', 'Movimientos', 'Ventas', 'Detalle de ventas',
-  'Pagos', 'Gastos', 'Cortes']
+  'Pagos', 'Gastos', 'Cortes', 'Bodega', 'Traspasos', 'Equivalencias', 'Movimientos bodega']
 
 const SOYA_1KG: LineaRegistro = {
   productoId: 'ceras-soya-apf-1-kg', nombre: 'Soya APF 1 kg', categoriaId: 'ceras', cantidad: 2, precio: 135,
@@ -725,5 +725,316 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Venta').map((m) => [m.Clave, m.Cantidad, m.Unidad]))
       .toEqual([['Pabilo #8', -3, 'm']])
     expect(r.existencias?.['Pabilo #8']).toEqual({ cantidad: 97, unidad: 'm' })
+  })
+
+  test('HS-21 Preparar hoja arma la bodega con los materiales y equivalencias de Irving; la tablet no la ve', () => {
+    const { hoja, pedir } = hojaLista()
+    const bodega = hoja.renglones('Bodega')
+    const unidad = (articulo: string) => bodega.find((b) => b.Artículo === articulo)?.Unidad
+
+    // Aromas: un material por aroma (30 ml y ¼ L comparten), en ml; llegan en cuartos.
+    expect(unidad('Aroma Lavanda')).toBe('ml')
+    expect(unidad('Aroma Pino Navideño')).toBe('ml')
+    expect(bodega.filter((b) => b.Artículo === 'Aroma Lavanda')).toHaveLength(1)
+    // Olimpia, estearina, ácido esteárico y protector UV llegan en kilos.
+    for (const a of ['Olimpia', 'Estearina', 'Ácido esteárico', 'Protector UV']) expect(unidad(a), a).toBe('kg')
+    // Pigmentos: líquido por color en ml; polvo y micas en g.
+    for (const c of ['Amarillo', 'Azul', 'Rojo', 'Morado']) expect(unidad(`Pigmento líquido ${c}`), c).toBe('ml')
+    expect(unidad('Pigmento líquido negro')).toBe('ml')
+    expect(unidad('Pigmento en polvo')).toBe('g')
+    for (const m of ['Mica dorada', 'Mica tornasol', 'Mica nude']) expect(unidad(m), m).toBe('g')
+    // Ceras: el mismo artículo y la misma unidad que la tienda. Pabilo y ficha botón llegan por peso.
+    expect(unidad('Soya APF')).toBe('kg')
+    expect(unidad('Cera de abeja')).toBe('kg')
+    expect(unidad('Pabilo #8')).toBe('kg')
+    expect(unidad('Ficha botón')).toBe('kg')
+    // Lo que no se describió no se inventa: sin Mica blanca ni artículos que no se pasan por bodega.
+    expect(unidad('Mica blanca')).toBeUndefined()
+    expect(unidad('Cirio')).toBeUndefined()
+    expect(bodega.every((b) => b.Existencia === 0)).toBe(true)
+
+    expect(hoja.renglones('Equivalencias')).toHaveLength(30)
+    expect(hoja.renglones('Equivalencias').find((e) => e.Producto === 'Olimpia 25 g')).toMatchObject({
+      Categoría: 'Extras', 'Artículo de bodega': 'Olimpia', 'Cantidad por pieza': '25 g',
+    })
+    // Lo que falta por escribir queda vacío a propósito.
+    for (const p of ['Protector UV 10 g', 'Pabilo #8 (metro)', 'Ficha botón']) {
+      expect(hoja.renglones('Equivalencias').find((e) => e.Producto === p)?.['Cantidad por pieza'], p).toBe('')
+    }
+
+    // Repetir no duplica ni pisa lo que ya hay.
+    hoja.preparar('qa')
+    expect(hoja.renglones('Bodega')).toHaveLength(bodega.length)
+    expect(hoja.renglones('Equivalencias')).toHaveLength(30)
+
+    // La tablet recibe solo las existencias de la tienda.
+    const r = pedir('sincronizar', {})
+    expect(Object.keys(r.existencias ?? {})).toEqual([])
+    expect(JSON.stringify(r)).not.toContain('Aroma Lavanda')
+  })
+
+  test('HS-22 Bodega: Entrada y Conteo (con o sin unidad), igual que en la tienda; la tienda no se entera', () => {
+    const { hoja, pedir } = hojaLista()
+    // Llegan 4 cuartos de esencia (1 l), 1/2 kg de olimpia y un cuarto de kilo de pigmento en polvo.
+    hoja.capturarEnBodega('Aroma Lavanda', { entrada: '1 l' })
+    hoja.capturarEnBodega('Olimpia', { entrada: '½ kg' })
+    hoja.capturarEnBodega('Pigmento en polvo', { entrada: 250 })
+    expect(hoja.registrarBodega()).toMatchObject({ entradas: 3, ajustes: 0, errores: [] })
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(1000)
+    expect(hoja.existenciaDeBodega('Olimpia')).toBe(0.5)
+    expect(hoja.existenciaDeBodega('Pigmento en polvo')).toBe(250)
+    expect(hoja.renglones('Movimientos bodega').map((m) => [m.Tipo, m.Artículo, m.Cantidad, m.Unidad])).toEqual([
+      ['Entrada', 'Aroma Lavanda', 1000, 'ml'],
+      ['Entrada', 'Olimpia', 0.5, 'kg'],
+      ['Entrada', 'Pigmento en polvo', 250, 'g'],
+    ])
+    // Lo capturado se limpia.
+    expect(hoja.renglones('Bodega').filter((b) => b.Entrada !== '' || b.Conteo !== '')).toEqual([])
+
+    // Un conteo registra el ajuste por la diferencia (contó 940 ml y había 1,000).
+    hoja.capturarEnBodega('Aroma Lavanda', { conteo: 940 })
+    expect(hoja.registrarBodega()).toMatchObject({ entradas: 0, ajustes: 1, sinDiferencia: 0 })
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(940)
+    expect(hoja.renglones('Movimientos bodega').at(-1)).toMatchObject({ Tipo: 'Ajuste', Cantidad: -60, Nota: 'Conteo: 940' })
+    // Contar lo mismo deja constancia con un ajuste de 0.
+    hoja.capturarEnBodega('Aroma Lavanda', { conteo: 940 })
+    expect(hoja.registrarBodega()).toMatchObject({ ajustes: 0, sinDiferencia: 1 })
+
+    // Mínimo y Estado, como en la tienda.
+    hoja.capturarEnBodega('Olimpia', { minimo: 1 })
+    expect(hoja.renglones('Bodega').find((b) => b.Artículo === 'Olimpia')?.Estado).toBe('Reabastecer')
+
+    // Lo que no se puede registrar se queda en la hoja con su motivo.
+    hoja.capturarEnBodega('Aroma Menta', { entrada: '1 kg' }) // kilos a un material que se cuenta en ml
+    hoja.capturarEnBodega('Estearina', { entrada: 0 })
+    hoja.capturarEnBodega('Mica dorada', { conteo: -3 })
+    hoja.capturarEnBodega('Ácido esteárico', { entrada: 'mucho' })
+    hoja.agregarABodega('Cuarzo en polvo', '')
+    hoja.capturarEnBodega('Cuarzo en polvo', { entrada: 5 })
+    const r = hoja.registrarBodega()
+    expect(r).toMatchObject({ entradas: 0, ajustes: 0 })
+    expect(r.errores.map((e) => e.mensaje)).toEqual([
+      'Aroma Menta: entrada: la cantidad está en kg pero este artículo se cuenta en ml',
+      'Estearina: la entrada debe ser mayor a cero',
+      'Ácido esteárico: entrada: no se entiende la cantidad (un número, o algo como «250 ml»)',
+      'Mica dorada: el conteo no puede ser negativo',
+      'Cuarzo en polvo: falta la Unidad (g, kg, ml, l, pieza o m)',
+    ])
+    expect(hoja.renglones('Bodega').find((b) => b.Artículo === 'Aroma Menta')?.Entrada).toBe('1 kg')
+
+    // La tienda no se entera: ni movimientos ni existencias.
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
+    expect(Object.keys(pedir('sincronizar', {}).existencias ?? {})).toEqual([])
+  })
+
+  test('HS-23 Traspaso de aromas: 30 ml o cuarto (250 ml) por frasco, restado de «Aroma …»; si el nombre se repite pide Categoría', () => {
+    const { hoja, pedir } = hojaLista()
+    hoja.capturarEnBodega('Aroma Lavanda', { entrada: 1000 })
+    expect(hoja.registrarBodega().errores).toEqual([])
+
+    // «Lavanda» existe en Aromas 30 ml y en Aromas ¼ L: no adivina.
+    hoja.agregarTraspaso({ producto: 'Lavanda', cantidad: 20 })
+    let r = hoja.registrarTraspasos()
+    expect(r.registrados).toBe(0)
+    expect(r.errores).toEqual([{ fila: 2, mensaje: 'hay 2 productos llamados «Lavanda»: escribe también la Categoría' }])
+    expect(hoja.renglones('Traspasos')[0]!.Estado).toBe(
+      'No se registró: hay 2 productos llamados «Lavanda»: escribe también la Categoría',
+    )
+    expect(hoja.renglones('Movimientos bodega')).toHaveLength(1) // solo la entrada
+
+    // Con su categoría, 20 frascos de 30 ml gastan 600 ml.
+    hoja.pestana('Traspasos').escribir(2, 1, 'Aromas 30 ml')
+    r = hoja.registrarTraspasos()
+    expect(r).toMatchObject({ registrados: 1, negativos: [], errores: [] })
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(400)
+    expect(hoja.existencia('aromas-30-lavanda')).toBe(20)
+    expect(hoja.renglones('Traspasos')[0]).toMatchObject({ Estado: 'Registrado: bodega -600 ml' })
+    expect(hoja.renglones('Movimientos bodega').at(-1)).toMatchObject({
+      Tipo: 'Traspaso', Artículo: 'Aroma Lavanda', Cantidad: -600, Unidad: 'ml', Referencia: 'Tienda',
+    })
+    expect(hoja.renglones('Movimientos').at(-1)).toMatchObject({
+      Tipo: 'Traspaso', Clave: 'aromas-30-lavanda', Cantidad: 20, Unidad: 'pieza', Referencia: 'Bodega',
+    })
+
+    // Un frasco de cuarto gasta 250 ml del mismo material.
+    hoja.agregarTraspaso({ categoria: 'Aromas ¼ L', producto: 'lavanda', cantidad: 1, nota: 'para el pedido de Ana' })
+    expect(hoja.registrarTraspasos()).toMatchObject({ registrados: 1, errores: [] })
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(150)
+    expect(hoja.existencia('aromas-250-lavanda')).toBe(1)
+
+    // Registrar otra vez no repite nada.
+    expect(hoja.registrarTraspasos()).toMatchObject({ registrados: 0, errores: [] })
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Traspaso')).toHaveLength(2)
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(150)
+
+    // La tablet ve lo que llegó a la tienda y nada de la bodega.
+    const sync = pedir('sincronizar', {})
+    expect(sync.existencias?.['aromas-30-lavanda']).toEqual({ cantidad: 20, unidad: 'pieza' })
+    expect(sync.existencias?.['aromas-250-lavanda']).toEqual({ cantidad: 1, unidad: 'pieza' })
+    expect(JSON.stringify(sync)).not.toContain('Aroma Lavanda')
+  })
+
+  test('HS-24 Traspasos de pigmentos, micas y aditivos en bolsas: del material a granel a piezas', () => {
+    const { hoja } = hojaLista()
+    hoja.capturarEnBodega('Pigmento líquido Azul', { entrada: 250 }) // un cuarto
+    hoja.capturarEnBodega('Pigmento en polvo', { entrada: '250 g' }) // un cuarto de kilo
+    hoja.capturarEnBodega('Mica dorada', { entrada: 250 })
+    hoja.capturarEnBodega('Olimpia', { entrada: 1 }) // 1 kg
+    hoja.capturarEnBodega('Ácido esteárico', { entrada: 1 })
+    expect(hoja.registrarBodega()).toMatchObject({ entradas: 5, errores: [] })
+
+    hoja.agregarTraspaso({ producto: 'Pigmento líquido 10 ml', cantidad: 12 }) // sin elegir color
+    hoja.agregarTraspaso({ producto: 'Pigmento líquido 10 ml', variante: 'azul', cantidad: 12 })
+    hoja.agregarTraspaso({ producto: 'Pigmento en polvo 3 g', cantidad: 20 })
+    hoja.agregarTraspaso({ producto: 'Pigmento en polvo 10 g', cantidad: 5 })
+    hoja.agregarTraspaso({ producto: 'Mica dorada', cantidad: 10 })
+    hoja.agregarTraspaso({ producto: 'Olimpia 25 g', cantidad: 10 })
+    hoja.agregarTraspaso({ producto: 'Ácido esteárico', cantidad: 4 })
+    const r = hoja.registrarTraspasos()
+    expect(r.registrados).toBe(6)
+    expect(r.errores).toEqual([{
+      fila: 2, mensaje: '«Pigmento líquido 10 ml» tiene variantes: escribe cuál (Amarillo, Azul, Rojo, Morado)',
+    }])
+
+    expect(hoja.existenciaDeBodega('Pigmento líquido Azul')).toBe(130) // 250 − 12 × 10 ml
+    expect(hoja.existenciaDeBodega('Pigmento en polvo')).toBe(140) // 250 − 20 × 3 g − 5 × 10 g
+    expect(hoja.existenciaDeBodega('Mica dorada')).toBe(220) // 250 − 10 × 3 g
+    expect(hoja.existenciaDeBodega('Olimpia')).toBe(0.75) // 1 kg − 10 bolsas de 25 g
+    expect(hoja.existenciaDeBodega('Ácido esteárico')).toBe(0.9) // 1 kg − 4 bolsas de 25 g
+    expect(hoja.existencia('pigmentos-pigmento-liquido-10-ml | Azul')).toBe(12)
+    expect(hoja.existencia('pigmentos-pigmento-en-polvo-3-g')).toBe(20)
+    expect(hoja.existencia('pigmentos-pigmento-en-polvo-10-g')).toBe(5)
+    expect(hoja.existencia('pigmentos-mica-dorada')).toBe(10)
+    expect(hoja.existencia('extras-olimpia-25-g')).toBe(10)
+    expect(hoja.existencia('extras-acido-esteárico'.replace('á', 'a').replace('á', 'a'))).toBe(4)
+    // Lo que se contó en la tienda es por pieza; el kilo y los gramos solo viven en la bodega.
+    expect(hoja.renglones('Traspasos').map((t) => t.Estado)).toEqual([
+      'No se registró: «Pigmento líquido 10 ml» tiene variantes: escribe cuál (Amarillo, Azul, Rojo, Morado)',
+      'Registrado: bodega -120 ml',
+      'Registrado: bodega -60 g',
+      'Registrado: bodega -50 g',
+      'Registrado: bodega -30 g',
+      'Registrado: bodega -0.25 kg',
+      'Registrado: bodega -0.1 kg',
+    ])
+  })
+
+  test('HS-25 Sin equivalencia o con la cantidad vacía no se registra nada; al llenarla se registra una sola vez', () => {
+    const { hoja } = hojaLista()
+    hoja.capturarEnBodega('Pabilo #8', { entrada: 1 }) // 1 kg de carrete
+    expect(hoja.registrarBodega().errores).toEqual([])
+
+    hoja.agregarTraspaso({ producto: 'Pabilo #8', cantidad: 50 }) // por nombre de artículo: 50 m
+    hoja.agregarTraspaso({ producto: 'Protector UV 10 g', cantidad: 3 })
+    hoja.agregarTraspaso({ producto: 'Ficha botón', cantidad: 2 })
+    hoja.agregarTraspaso({ producto: 'Mica blanca', cantidad: 1 }) // no se describió: sin equivalencia
+    hoja.agregarTraspaso({ producto: 'Termómetro', cantidad: 1 })
+    hoja.agregarTraspaso({ producto: 'Producto que no existe', cantidad: 1 })
+    hoja.agregarTraspaso({ producto: 'Cirio' })
+    let r = hoja.registrarTraspasos()
+    expect(r.registrados).toBe(0)
+    expect(r.errores.map((e) => e.mensaje)).toEqual([
+      'falta la «Cantidad por pieza» de «Pabilo #8 (metro)» (pestaña Equivalencias, renglón 17)',
+      'falta la «Cantidad por pieza» de «Protector UV 10 g» (pestaña Equivalencias, renglón 9)',
+      'falta la «Cantidad por pieza» de «Ficha botón» (pestaña Equivalencias, renglón 31)',
+      'no hay equivalencia para «Mica blanca»: agrégala en la pestaña Equivalencias',
+      'no hay equivalencia para «Termómetro»: agrégala en la pestaña Equivalencias',
+      'no encontré el producto «Producto que no existe» (o está inactivo)',
+      'falta la Cantidad',
+    ])
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
+    expect(hoja.renglones('Movimientos bodega')).toHaveLength(1)
+
+    // Se escribe cuánto pesa 1 metro de pabilo #8 (2 g) y se registra: 50 m = 100 g = 0.1 kg.
+    hoja.editarEquivalencia('Pabilo #8 (metro)', 'Cantidad por pieza', '2 g')
+    r = hoja.registrarTraspasos()
+    expect(r.registrados).toBe(1)
+    expect(hoja.existenciaDeBodega('Pabilo #8')).toBe(0.9)
+    expect(hoja.existencia('Pabilo #8')).toBe(50)
+    expect(hoja.renglones('Movimientos').at(-1)).toMatchObject({ Clave: 'Pabilo #8', Cantidad: 50, Unidad: 'm' })
+
+    // Y no se vuelve a registrar.
+    hoja.registrarTraspasos()
+    expect(hoja.existenciaDeBodega('Pabilo #8')).toBe(0.9)
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Traspaso')).toHaveLength(1)
+
+    // La cantidad por pieza siempre lleva unidad; peso con peso, volumen con volumen.
+    hoja.agregarEquivalencia({ producto: 'Termómetro', articulo: 'Termómetro', cantidad: 5 })
+    hoja.agregarTraspaso({ producto: 'Termómetro', cantidad: 1 })
+    expect(hoja.registrarTraspasos().errores.at(-1)?.mensaje).toContain('necesita unidad, p. ej. «30 ml» o «3 g»')
+  })
+
+  test('HS-26 Ceras (kg → kg, sin equivalencia) y cambios de unidad de la tienda al pasar material', () => {
+    const { hoja, pedir } = hojaLista()
+    hoja.capturarEnBodega('Soya APF', { entrada: 25 })
+    hoja.registrarBodega()
+
+    // Por artículo o por presentación: es el mismo renglón de la tienda (kilos).
+    hoja.agregarTraspaso({ producto: 'Soya APF', cantidad: 5 })
+    hoja.agregarTraspaso({ producto: 'Soya APF 1 kg', cantidad: 2 })
+    expect(hoja.registrarTraspasos()).toMatchObject({ registrados: 2, errores: [] })
+    expect(hoja.existenciaDeBodega('Soya APF')).toBe(18)
+    expect(hoja.existencia('Soya APF')).toBe(7)
+    expect(hoja.renglones('Movimientos').at(-1)).toMatchObject({ Clave: 'Soya APF', Cantidad: 2, Unidad: 'kg' })
+
+    // La tienda pasa su soya a gramos: lo que había se convierte y el traspaso ya viene en gramos.
+    hoja.teclearEnExistencias('Soya APF', 'Unidad', 'g')
+    hoja.agregarTraspaso({ producto: 'Soya APF', cantidad: 500 })
+    expect(hoja.registrarTraspasos()).toMatchObject({ registrados: 1, errores: [] })
+    expect(hoja.existencia('Soya APF')).toBe(7500)
+    expect(hoja.existenciaDeBodega('Soya APF')).toBe(17.5)
+    expect(pedir('sincronizar', {}).existencias?.['Soya APF']).toEqual({ cantidad: 7500, unidad: 'g' })
+
+    // Peso con volumen no se mezcla: si «Aroma Lavanda» se contara en kg, el traspaso avisa y no registra.
+    hoja.capturarEnBodega('Aroma Lavanda', { unidad: 'kg' })
+    hoja.agregarTraspaso({ categoria: 'Aromas 30 ml', producto: 'Lavanda', cantidad: 3 })
+    const r = hoja.registrarTraspasos()
+    expect(r.registrados).toBe(0)
+    expect(r.errores[0]!.mensaje).toBe(
+      '«Aroma Lavanda» se cuenta en kg pero su equivalencia está en ml: no se pueden mezclar peso y volumen',
+    )
+    expect(hoja.existencia('aromas-30-lavanda')).toBe(0)
+  })
+
+  test('HS-27 Bodega en negativo avisa; cambiar ml ↔ l convierte; un conteo de tienda no toca la bodega', () => {
+    const { hoja } = hojaLista()
+    // Se pasan 10 frascos sin haber registrado la entrada del material.
+    hoja.agregarTraspaso({ categoria: 'Aromas 30 ml', producto: 'Menta', cantidad: 10 })
+    const r = hoja.registrarTraspasos()
+    expect(r).toMatchObject({ registrados: 1, negativos: ['Aroma Menta'], errores: [] })
+    expect(hoja.renglones('Traspasos')[0]!.Estado).toBe(
+      'Registrado: bodega -300 ml (quedó en -300: falta una entrada o un conteo)',
+    )
+    expect(hoja.renglones('Bodega').find((b) => b.Artículo === 'Aroma Menta')).toMatchObject({
+      Existencia: -300, Estado: 'Falta registrar',
+    })
+    expect(hoja.existencia('aromas-30-menta')).toBe(10) // la tienda sí los tiene
+
+    // Llega el material (un litro) y el aviso se quita.
+    hoja.capturarEnBodega('Aroma Menta', { entrada: '1 l', minimo: 100 })
+    hoja.registrarBodega()
+    expect(hoja.renglones('Bodega').find((b) => b.Artículo === 'Aroma Menta')).toMatchObject({ Existencia: 700, Estado: '' })
+
+    // Si la bodega pasa a litros, lo que había y su mínimo se convierten una sola vez.
+    hoja.capturarEnBodega('Aroma Menta', { unidad: 'l' })
+    expect(hoja.registrarBodega()).toMatchObject({ convertidas: 1, errores: [] })
+    expect(hoja.renglones('Bodega').find((b) => b.Artículo === 'Aroma Menta')).toMatchObject({
+      Unidad: 'l', Existencia: 0.7, Mínimo: 0.1,
+    })
+    expect(hoja.renglones('Movimientos bodega').at(-1)).toMatchObject({
+      Tipo: 'Ajuste', Cantidad: -699.3, Unidad: 'l', Nota: 'Cambio de unidad: 700 ml = 0.7 l',
+    })
+    expect(hoja.registrarBodega().convertidas).toBe(0)
+    hoja.agregarTraspaso({ categoria: 'Aromas 30 ml', producto: 'Menta', cantidad: 5 }) // 150 ml = 0.15 l
+    hoja.registrarTraspasos()
+    expect(hoja.existenciaDeBodega('Aroma Menta')).toBe(0.55)
+
+    // Un conteo de la tienda registra su ajuste en la tienda y deja la bodega como estaba.
+    const movimientosDeBodega = hoja.renglones('Movimientos bodega').length
+    hoja.capturar('aromas-30-menta', { conteo: 8 })
+    expect(hoja.registrarEntradasYConteos()).toMatchObject({ ajustes: 1, errores: [] })
+    expect(hoja.existencia('aromas-30-menta')).toBe(8)
+    expect(hoja.renglones('Movimientos bodega')).toHaveLength(movimientosDeBodega)
+    expect(hoja.existenciaDeBodega('Aroma Menta')).toBe(0.55)
   })
 })

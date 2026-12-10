@@ -81,7 +81,8 @@ la respuesta, y sin contestar la consulta previa de CORS.
 
 - `tests/hoja/` (**HS**): el script solo, sin navegador: preparar la hoja,
   seguridad (clave y entorno), ventas, gastos, cortes, entradas y conteos,
-  catálogo, idempotencia y el reporte del corte por correo.
+  catálogo, idempotencia, el reporte del corte por correo y la bodega
+  (entradas, conteos, traspasos y equivalencias; HS-21 a HS-27).
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la

@@ -336,9 +336,11 @@ export class LibroSimulado {
    * otra regresa «#FÓRMULA» para que una prueba la note.
    */
   evaluar(pestana: PestanaSimulada, formula: string): Valor {
-    const sumif = /^=SUMIF\((\w+)!([A-Z]+):\2,([A-Z]+)(\d+),\1!([A-Z]+):\5\)$/.exec(formula)
+    // El nombre de la pestaña va entre apóstrofos si tiene espacios: 'Movimientos bodega'!D:D.
+    const sumif = /^=SUMIF\(('[^']+'|\w+)!([A-Z]+):\2,([A-Z]+)(\d+),\1!([A-Z]+):\5\)$/.exec(formula)
     if (sumif) {
-      const [, nombreHoja = '', colCriterio = '', colRef = '', filaRef = '', colSuma = ''] = sumif
+      const [, nombreEscrito = '', colCriterio = '', colRef = '', filaRef = '', colSuma = ''] = sumif
+      const nombreHoja = nombreEscrito.replace(/^'|'$/g, '')
       const origen = this.getSheetByName(nombreHoja)
       if (!origen) return '#REF!'
       const criterio = String(pestana.leer(Number(filaRef), columnaANumero(colRef)))
@@ -357,6 +359,19 @@ export class LibroSimulado {
       if (minimo === VACIO) return ''
       const existencia = this.evaluarCelda(pestana, Number(fila), columnaANumero(colEx))
       if (typeof existencia === 'string' && existencia.startsWith('#')) return existencia
+      return Number(existencia) <= Number(minimo) ? 'Reabastecer' : ''
+    }
+    // Estado de Bodega: negativo avisa que falta registrar algo.
+    const estadoBodega = /^=IF\(([A-Z]+)(\d+)<0,"Falta registrar",IF\(([A-Z]+)\2="","",IF\(\1\2<=\3\2,"Reabastecer",""\)\)\)$/.exec(
+      formula,
+    )
+    if (estadoBodega) {
+      const [, colEx = '', fila = '', colMin = ''] = estadoBodega
+      const existencia = this.evaluarCelda(pestana, Number(fila), columnaANumero(colEx))
+      if (typeof existencia === 'string' && existencia.startsWith('#')) return existencia
+      if (Number(existencia) < 0) return 'Falta registrar'
+      const minimo = pestana.leer(Number(fila), columnaANumero(colMin))
+      if (minimo === VACIO) return ''
       return Number(existencia) <= Number(minimo) ? 'Reabastecer' : ''
     }
     return '#FÓRMULA'
