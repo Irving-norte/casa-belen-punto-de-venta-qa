@@ -431,4 +431,22 @@ test.describe('Sincronización con la hoja', () => {
       await expect(app.sincronizacion.error).toHaveCount(0)
     })
   })
+  test('SI-12 La pantalla de la hoja dice cuánto mide la pantalla de la tablet y se actualiza al girarla', async ({ app, page }) => {
+    await app.sincronizacion.abrir()
+    const medida = page.getByTestId('medida-pantalla')
+    const espacio = page.getByTestId('medida-espacio')
+
+    await test.step('Muestra el tamaño real del espacio de la app, en horizontal', async () => {
+      const { width, height } = page.viewportSize()!
+      await expect(medida).toBeVisible()
+      await expect(espacio).toHaveText(`${width} × ${height} px`)
+      await expect(medida).toContainText('Horizontal')
+    })
+
+    await test.step('Al girar la tablet cambia sola a vertical', async () => {
+      await page.setViewportSize({ width: 800, height: 1280 })
+      await expect(espacio).toHaveText('800 × 1280 px')
+      await expect(medida).toContainText('Vertical')
+    })
+  })
 })
