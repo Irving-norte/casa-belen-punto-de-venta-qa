@@ -31,6 +31,7 @@ export class PestanaSimulada {
   readonly formatos = new Map<string, string>()
   readonly validaciones = new Map<string, unknown>()
   readonly protecciones: ProteccionSimulada[] = []
+  readonly anchos = new Map<number, number>()
 
   constructor(
     private nombre: string,
@@ -74,6 +75,12 @@ export class PestanaSimulada {
 
   hideColumns(columna: number, cuantas = 1): this {
     for (let i = 0; i < cuantas; i++) this.columnasOcultas.add(columna + i)
+    return this
+  }
+
+  setColumnWidth(columna: number, ancho: number): this {
+    this.validar(1, columna, 1, 1)
+    this.anchos.set(columna, ancho)
     return this
   }
 
@@ -204,7 +211,49 @@ export class RangoSimulado {
     return this
   }
 
+  getSheet(): PestanaSimulada {
+    return this.pestana
+  }
+
+  getRow(): number {
+    return this.fila
+  }
+
+  getColumn(): number {
+    return this.columna
+  }
+
+  getNumRows(): number {
+    return this.numFilas
+  }
+
+  getNumColumns(): number {
+    return this.numColumnas
+  }
+
+  /** Valor de la celda de arriba a la izquierda (como la hoja real). */
+  getValue(): Valor {
+    return this.getValues()[0]![0]!
+  }
+
+  /** Escribe el mismo valor en todo el rango. */
+  setValue(valor: Valor): this {
+    return this.setValues(Array.from({ length: this.numFilas }, () => Array.from({ length: this.numColumnas }, () => valor)))
+  }
+
   setFontWeight(_peso: string): this {
+    return this
+  }
+
+  setFontStyle(_estilo: string): this {
+    return this
+  }
+
+  setHorizontalAlignment(_alineacion: string): this {
+    return this
+  }
+
+  setVerticalAlignment(_alineacion: string): this {
     return this
   }
 

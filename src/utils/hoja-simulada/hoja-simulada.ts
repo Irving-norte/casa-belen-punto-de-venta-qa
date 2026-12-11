@@ -107,6 +107,9 @@ interface ScriptCargado extends Context {
     negativos: string[]
     errores: { fila: number; mensaje: string }[]
   }
+  activarCasilla(): { nuevo: boolean }
+  alMarcarCasilla(e: { range: unknown }): void
+  registrarDesdeCasilla(ahora: Date): string | null
   avisoDeConteo(ahora: Date): string
   describirMomento(fecha: Date, ahora: Date): string
   calcularExistencias(): Record<string, { cantidad: number; unidad: string }>
@@ -162,6 +165,8 @@ export class HojaSimulada {
   private fallasDeCorreo: string[] = []
   /** Correos que mandó el script, en orden. */
   readonly correos: CorreoSimulado[] = []
+  /** Funciones con disparador instalable (Casa Belén → Activar casilla de registro). */
+  readonly disparadores: string[] = []
   /** Pausa artificial antes de contestar (ms), para ver estados intermedios. */
   demora = 0
   url = ''
@@ -308,6 +313,60 @@ export class HojaSimulada {
     const renglon = this.renglones('Bodega').find((r) => r.Artículo === articulo)
     if (!renglon) throw new Error(`No hay renglón de Bodega para «${articulo}»`)
     return Number(renglon.Existencia)
+  }
+
+  /** Casa Belén → Activar casilla de registro (sin el diálogo). */
+  activarCasilla() {
+    return this.script.activarCasilla()
+  }
+
+  /**
+   * Una persona marca la casilla de una pestaña (Existencias, Bodega o
+   * Traspasos), como desde el celular. El disparador solo corre si se activó la
+   * casilla; igual que en la hoja real, sin disparador no pasa nada.
+   */
+  marcarCasilla(pestana: 'Existencias' | 'Bodega' | 'Traspasos'): void {
+    this.editarCelda(pestana, this.celdaDeCasilla(pestana), true)
+  }
+
+  /** Lo que haría la casilla en un momento dado (para probar la espera de la segunda marca). null = sin nada nuevo que decir. */
+  registrarDesdeCasilla(ahora: Date): string | null {
+    return this.script.registrarDesdeCasilla(ahora)
+  }
+
+  /** Edita una celda como lo haría una persona y, si hay disparador, lo corre (como `onEdit` instalable). */
+  editarCelda(pestana: string, a1: string, valor: Valor): void {
+    const p = this.pestana(pestana)
+    const rango = p.getRange(a1)
+    rango.setValues([[valor]])
+    if (this.disparadores.includes('alMarcarCasilla')) this.script.alMarcarCasilla({ range: rango })
+  }
+
+  /** Como pegar o escribir varias celdas a la vez (el disparador corre con el rango completo). */
+  editarRango(pestana: string, a1: string, valores: Valor[][]): void {
+    const rango = this.pestana(pestana).getRange(a1)
+    rango.setValues(valores)
+    if (this.disparadores.includes('alMarcarCasilla')) this.script.alMarcarCasilla({ range: rango })
+  }
+
+  /** La casilla de una pestaña: justo después de sus columnas de datos. */
+  celdaDeCasilla(pestana: string): string {
+    const p = this.pestana(pestana)
+    const columnas = this.encabezados(p).length
+    return `${letrasDeColumna(columnas + 1)}1`
+  }
+
+  /** Lo que dice la celda junto a la casilla (el resultado del último registro). */
+  resultadoDeCasilla(pestana: string): string {
+    const p = this.pestana(pestana)
+    const columnas = this.encabezados(p).length
+    return String(p.leer(1, columnas + 2))
+  }
+
+  /** ¿La casilla quedó desmarcada? */
+  casillaMarcada(pestana: string): boolean {
+    const p = this.pestana(pestana)
+    return p.leer(1, this.encabezados(p).length + 1) === true
   }
 
   /** Texto del aviso que muestra el menú antes de registrar conteos ('' si no hay conteos). */
@@ -492,12 +551,14 @@ export class HojaSimulada {
     const propiedades = this.propiedades
     const correos = this.correos
     const fallasDeCorreo = this.fallasDeCorreo
+    const disparadores = this.disparadores
     const constructorValidacion = () => {
       const regla: Record<string, unknown> = {}
       const b = {
         requireValueInRange: (_r: unknown, mostrar: boolean) => ((regla.rango = mostrar), b),
         requireValueInList: (lista: string[], mostrar: boolean) => ((regla.lista = lista), (regla.mostrar = mostrar), b),
         requireNumberGreaterThanOrEqualTo: (n: number) => ((regla.minimo = n), b),
+        requireCheckbox: () => ((regla.casilla = true), b),
         setAllowInvalid: (v: boolean) => ((regla.permitirInvalido = v), b),
         setHelpText: (t: string) => ((regla.ayuda = t), b),
         build: () => regla,
@@ -513,6 +574,7 @@ export class HojaSimulada {
         },
         newDataValidation: constructorValidacion,
         ProtectionType: { SHEET: 'SHEET', RANGE: 'RANGE' },
+        flush: () => undefined,
       },
       PropertiesService: {
         getScriptProperties: () => ({
@@ -575,7 +637,18 @@ export class HojaSimulada {
           return r
         },
       },
-      ScriptApp: { getService: () => ({ getUrl: () => this.url }) },
+      ScriptApp: {
+        getService: () => ({ getUrl: () => this.url }),
+        getProjectTriggers: () => disparadores.map((funcion) => ({ getHandlerFunction: () => funcion })),
+        newTrigger: (funcion: string) => {
+          const t = {
+            forSpreadsheet: () => t,
+            onEdit: () => t,
+            create: () => void disparadores.push(funcion),
+          }
+          return t
+        },
+      },
       HtmlService: {
         createHtmlOutput: () => {
           throw new Error('La hoja simulada no muestra diálogos')
@@ -592,8 +665,11 @@ export class HojaSimulada {
     return p
   }
 
+  /** Encabezados de la tabla: hasta el primer vacío (la casilla de registro, que es una casilla, no cuenta). */
   private encabezados(p: PestanaSimulada): string[] {
-    return p.getRange(1, 1, 1, Math.max(1, p.getLastColumn())).getValues()[0]!.map(String)
+    const fila = p.getRange(1, 1, 1, Math.max(1, p.getLastColumn())).getValues()[0]!
+    const fin = fila.findIndex((v) => typeof v !== 'string' || v === '')
+    return (fin === -1 ? fila : fila.slice(0, fin)).map(String)
   }
 
   private buscarFila(p: PestanaSimulada, encabezado: string, valor: string): number {
@@ -611,4 +687,11 @@ function leerCuerpo(req: IncomingMessage): Promise<string> {
     req.on('end', () => resolver(datos))
     req.on('error', rechazar)
   })
+}
+
+/** 1 → A, 27 → AA. */
+function letrasDeColumna(n: number): string {
+  let letras = ''
+  for (let i = n; i > 0; i = Math.floor((i - 1) / 26)) letras = String.fromCharCode(65 + ((i - 1) % 26)) + letras
+  return letras
 }

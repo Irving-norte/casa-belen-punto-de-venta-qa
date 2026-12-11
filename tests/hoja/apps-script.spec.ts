@@ -1037,4 +1037,193 @@ test.describe('Hoja · Apps Script', () => {
     expect(hoja.renglones('Movimientos bodega')).toHaveLength(movimientosDeBodega)
     expect(hoja.existenciaDeBodega('Aroma Menta')).toBe(0.55)
   })
+
+  // ---------------------------------------------------------------------------
+  // Casilla de registro (desde el celular, sin menú)
+  // ---------------------------------------------------------------------------
+
+  test('HS-28 Preparar hoja pone la casilla de registro en Existencias, Bodega y Traspasos; activarla es una sola vez', () => {
+    const { hoja } = hojaLista()
+
+    // Justo después de las columnas de datos, en el encabezado congelado; a su lado, la instrucción.
+    expect(hoja.celdaDeCasilla('Existencias')).toBe('K1')
+    expect(hoja.celdaDeCasilla('Bodega')).toBe('I1')
+    expect(hoja.celdaDeCasilla('Traspasos')).toBe('I1')
+    const columnaDeCasilla = { Existencias: 11, Bodega: 9, Traspasos: 9 }
+    for (const pestana of ['Existencias', 'Bodega', 'Traspasos'] as const) {
+      expect(hoja.pestana(pestana).filasCongeladas).toBe(1)
+      expect(hoja.casillaMarcada(pestana)).toBe(false)
+      expect(hoja.pestana(pestana).validaciones.get(`1,${columnaDeCasilla[pestana]}`)).toMatchObject({ casilla: true })
+      expect(hoja.resultadoDeCasilla(pestana)).toContain('Marca la casilla para registrar')
+    }
+
+    // Los encabezados de la tabla no cambian: la casilla no es una columna de datos.
+    expect(Object.keys(hoja.renglones('Existencias')[0]!)).toEqual([
+      'Clave', 'Artículo', 'Variante', 'Unidad', 'Existencia', 'Mínimo', 'Estado', 'Entrada', 'Conteo', 'Nota',
+    ])
+
+    // Preparar otra vez no pisa un resultado ya escrito.
+    hoja.pestana('Existencias').escribir(1, 12, '✔ resultado de antes')
+    hoja.preparar('qa')
+    expect(hoja.resultadoDeCasilla('Existencias')).toBe('✔ resultado de antes')
+
+    // El disparador se crea una sola vez.
+    expect(hoja.disparadores).toEqual([])
+    expect(hoja.activarCasilla()).toEqual({ nuevo: true })
+    expect(hoja.activarCasilla()).toEqual({ nuevo: false })
+    expect(hoja.disparadores).toEqual(['alMarcarCasilla'])
+  })
+
+  test('HS-29 Marcar la casilla de Existencias registra entradas como el menú, se desmarca y no hace nada sin activar', () => {
+    const { hoja } = hojaLista()
+    hoja.capturar('complementos-mechero', { entrada: 12, nota: 'llegó pedido' })
+
+    // Sin el disparador (falta «Activar casilla»), marcarla no hace nada.
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.existencia('complementos-mechero')).toBe(0)
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
+
+    hoja.activarCasilla()
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.existencia('complementos-mechero')).toBe(12)
+    expect(hoja.casillaMarcada('Existencias')).toBe(false)
+    expect(hoja.resultadoDeCasilla('Existencias')).toMatch(/^✔ .* · Registrado: Tienda: 1 entrada$/)
+    expect(hoja.renglones('Movimientos').at(-1)).toMatchObject({
+      Tipo: 'Entrada', Clave: 'complementos-mechero', Cantidad: 12, Referencia: 'Hoja', Nota: 'llegó pedido',
+    })
+    // Lo capturado se limpia, como con el menú.
+    expect(hoja.renglones('Existencias').find((r) => r.Clave === 'complementos-mechero')).toMatchObject({
+      Entrada: '', Conteo: '', Nota: '',
+    })
+  })
+
+  test('HS-30 La casilla de Bodega o de Traspasos registra todo en el orden del menú: bodega, traspasos, tienda', () => {
+    const { hoja } = hojaLista()
+    hoja.activarCasilla()
+
+    // Llega material y, en la misma corrida, pasan 20 frascos a la tienda: el traspaso ya ve la entrada.
+    hoja.capturarEnBodega('Aroma Lavanda', { entrada: 1000 })
+    hoja.agregarTraspaso({ categoria: 'Aromas 30 ml', producto: 'Lavanda', cantidad: 20 })
+    hoja.capturar('complementos-mechero', { entrada: 5 })
+    hoja.marcarCasilla('Traspasos')
+
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(400)
+    expect(hoja.existencia('aromas-30-lavanda')).toBe(20)
+    expect(hoja.existencia('complementos-mechero')).toBe(5)
+    expect(hoja.casillaMarcada('Traspasos')).toBe(false)
+    const resultado = hoja.resultadoDeCasilla('Traspasos')
+    expect(resultado).toMatch(/^✔ /)
+    expect(resultado).toContain('Tienda: 1 entrada')
+    expect(resultado).toContain('Bodega: 1 entrada')
+    expect(resultado).toContain('1 traspaso')
+
+    // La casilla de Bodega hace lo mismo (y no repite lo ya registrado).
+    hoja.capturarEnBodega('Aroma Lavanda', { entrada: '250 ml' })
+    hoja.marcarCasilla('Bodega')
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(650)
+    expect(hoja.resultadoDeCasilla('Bodega')).toContain('Bodega: 1 entrada')
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Traspaso')).toHaveLength(1)
+  })
+
+  test('HS-31 Lo que no se puede registrar se queda en la hoja y la casilla dice qué corregir; lo demás sí se registra', () => {
+    const { hoja } = hojaLista()
+    hoja.activarCasilla()
+    hoja.capturar('complementos-mechero', { entrada: 5 })
+    hoja.capturar('extras-termometro', { entrada: -3 })
+    hoja.agregarTraspaso({ producto: 'Mica blanca', cantidad: 1 }) // sin equivalencia
+    hoja.marcarCasilla('Existencias')
+
+    expect(hoja.existencia('complementos-mechero')).toBe(5)
+    expect(hoja.casillaMarcada('Existencias')).toBe(false)
+    const resultado = hoja.resultadoDeCasilla('Existencias')
+    expect(resultado).toMatch(/^⚠ /)
+    expect(resultado).toContain('Registrado: Tienda: 1 entrada')
+    expect(resultado).toContain('Tienda fila')
+    expect(resultado).toContain('la entrada debe ser mayor a cero')
+    expect(resultado).toContain('Traspasos fila 2: no hay equivalencia para «Mica blanca»')
+    // Lo que falló sigue ahí para corregirlo.
+    expect(hoja.renglones('Existencias').find((r) => r.Clave === 'extras-termometro')!.Entrada).toBe(-3)
+    expect(hoja.renglones('Traspasos')[0]!.Estado).toContain('No se registró')
+
+    // Con muchos errores, se muestran pocos y se cuenta el resto.
+    for (let i = 0; i < 4; i++) hoja.agregarTraspaso({ producto: `Cosa ${i}`, cantidad: 1 })
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.resultadoDeCasilla('Existencias')).toMatch(/\(y \d+ más; el menú de la PC los muestra todos\)$/)
+  })
+
+  test('HS-32 Con conteos de tienda la primera marca solo avisa; la segunda, dentro de 10 min, registra', () => {
+    const { hoja } = hojaLista()
+    hoja.activarCasilla()
+    hoja.capturar('complementos-mechero', { conteo: 7 })
+    hoja.capturarEnBodega('Aroma Lavanda', { entrada: 500 })
+
+    // Primera marca: no se registra nada (ni lo de la bodega), se explica por qué.
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.existencia('complementos-mechero')).toBe(0)
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(0)
+    expect(hoja.casillaMarcada('Existencias')).toBe(false)
+    let resultado = hoja.resultadoDeCasilla('Existencias')
+    expect(resultado).toContain('⚠ Hay conteos de tienda')
+    expect(resultado).toContain('La tablet aún no se ha sincronizado')
+    expect(resultado).toContain('no se registró nada')
+    expect(hoja.renglones('Existencias').find((r) => r.Clave === 'complementos-mechero')!.Conteo).toBe(7)
+
+    // Segunda marca, enseguida: ahora sí.
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.existencia('complementos-mechero')).toBe(7)
+    expect(hoja.existenciaDeBodega('Aroma Lavanda')).toBe(500)
+    resultado = hoja.resultadoDeCasilla('Existencias')
+    expect(resultado).toMatch(/^✔ /)
+    expect(resultado).toContain('Tienda: 1 conteo')
+
+    // Si pasa más de 10 min entre las dos marcas, vuelve a avisar en vez de registrar.
+    hoja.capturar('complementos-mechero', { conteo: 6 })
+    const t0 = new Date('2026-12-10T18:00:00-06:00')
+    expect(hoja.registrarDesdeCasilla(t0)).toContain('⚠ Hay conteos de tienda')
+    expect(hoja.registrarDesdeCasilla(new Date(t0.getTime() + 11 * 60 * 1000))).toContain('⚠ Hay conteos de tienda')
+    expect(hoja.existencia('complementos-mechero')).toBe(7)
+    expect(hoja.registrarDesdeCasilla(new Date(t0.getTime() + 15 * 60 * 1000))).toMatch(/^✔ .*Tienda: 1 conteo/)
+    expect(hoja.existencia('complementos-mechero')).toBe(6)
+  })
+
+  test('HS-33 Un doble toque no registra dos veces ni borra el resultado bueno; sin nada capturado lo dice', () => {
+    const { hoja } = hojaLista()
+    hoja.activarCasilla()
+
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.resultadoDeCasilla('Existencias')).toMatch(/^Sin nada que registrar · /)
+
+    hoja.capturar('complementos-mechero', { entrada: 4 })
+    hoja.marcarCasilla('Existencias')
+    const bueno = hoja.resultadoDeCasilla('Existencias')
+    expect(bueno).toMatch(/^✔ /)
+
+    // El segundo toque llega tarde, con todo ya registrado: se queda el resultado bueno.
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.resultadoDeCasilla('Existencias')).toBe(bueno)
+    expect(hoja.existencia('complementos-mechero')).toBe(4)
+    expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Entrada')).toHaveLength(1)
+  })
+
+  test('HS-34 Solo una casilla marcada dispara el registro: otras ediciones, desmarcar o pegar no hacen nada', () => {
+    const { hoja } = hojaLista()
+    hoja.activarCasilla()
+    hoja.capturar('complementos-mechero', { entrada: 4 })
+
+    hoja.editarCelda('Existencias', 'H5', 2) // una celda de datos
+    hoja.editarCelda('Existencias', 'A1', 'Clave') // un encabezado
+    hoja.editarCelda('Existencias', 'L1', '✔ texto') // el resultado, no la casilla
+    hoja.editarCelda('Existencias', 'K1', false) // desmarcar
+    hoja.editarCelda('Bodega', 'K1', true) // en Bodega la casilla está en I1, no en K1
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
+    expect(hoja.existencia('complementos-mechero')).toBe(0)
+
+    // Un rango de varias celdas (p. ej. pegar) tampoco cuenta.
+    hoja.editarRango('Existencias', 'K1:L1', [[true, 'x']])
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
+    expect(hoja.existencia('extras-termometro')).toBe(0)
+
+    hoja.marcarCasilla('Existencias')
+    expect(hoja.existencia('complementos-mechero')).toBe(4)
+  })
 })

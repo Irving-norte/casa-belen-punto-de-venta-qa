@@ -82,9 +82,12 @@ la respuesta, y sin contestar la consulta previa de CORS.
 - `tests/hoja/` (**HS**): el script solo, sin navegador: preparar la hoja,
   seguridad (clave y entorno), ventas, gastos, cortes, entradas y conteos,
   catálogo, idempotencia, el reporte del corte por correo y la bodega
-  (entradas, conteos, traspasos y equivalencias; HS-21 a HS-27).
+  (entradas, conteos, traspasos y equivalencias; HS-21 a HS-27) y la casilla
+  de registro de la hoja (HS-28 a HS-34; el disparador `onEdit` se simula, lo
+  real se prueba a mano en MA-04).
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
-  subir solo, sin internet, fallas de la hoja, precios y existencias.
+  subir solo, sin internet, fallas de la hoja, precios y existencias, y la
+  medida de pantalla de la tablet (SI-12).
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
