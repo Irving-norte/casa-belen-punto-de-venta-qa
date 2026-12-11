@@ -88,6 +88,11 @@ la respuesta, y sin contestar la consulta previa de CORS.
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias, y la
   medida de pantalla de la tablet (SI-12).
+- `tests/tablet/` (**TB**): la app en la tablet de 8.7" de la tienda, a 960×540
+  (horizontal) y 540×960 (vertical), en los proyectos `tablet-8-7-horizontal` y
+  `tablet-8-7-vertical`: nada se sale de lado, el camino de la venta (vender →
+  cobrar → ticket) cabe sin desplazar la página y los botones principales miden
+  al menos 44 px. El resto de las pruebas corre a 1280×800.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
