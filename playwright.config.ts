@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
-import { PUERTO_LOCAL, RUTA_BASE_QA, TABLET_HORIZONTAL, urlDePruebas } from './src/constants'
+import {
+  PUERTO_LOCAL,
+  RUTA_BASE_QA,
+  TABLET_8_7_HORIZONTAL,
+  TABLET_8_7_VERTICAL,
+  TABLET_HORIZONTAL,
+  urlDePruebas,
+} from './src/constants'
 
 /**
  * A dónde apuntan las pruebas: ver urlDePruebas() en src/constants/entorno.ts.
@@ -36,11 +43,34 @@ export default defineConfig({
   projects: [
     {
       name: 'tablet-horizontal',
+      // Todo menos TB: esos corren a los tamaños de la tablet de 8.7".
+      testIgnore: /tests\/tablet\//,
       use: {
         ...devices['Desktop Chrome'],
         viewport: TABLET_HORIZONTAL,
         hasTouch: true,
         // Chrome del sistema si se indica (p. ej. sin navegadores de Playwright instalados).
+        launchOptions: process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : {},
+      },
+    },
+    // Tablet de 8.7" (Galaxy Tab A11): caso apretado, horizontal y vertical.
+    {
+      name: 'tablet-8-7-horizontal',
+      testMatch: /tests\/tablet\//,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: TABLET_8_7_HORIZONTAL,
+        hasTouch: true,
+        launchOptions: process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : {},
+      },
+    },
+    {
+      name: 'tablet-8-7-vertical',
+      testMatch: /tests\/tablet\//,
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: TABLET_8_7_VERTICAL,
+        hasTouch: true,
         launchOptions: process.env.PW_CHROME_PATH ? { executablePath: process.env.PW_CHROME_PATH } : {},
       },
     },
