@@ -21,7 +21,8 @@ import {
  */
 
 const PESTANAS = ['Productos', 'Categorías', 'Existencias', 'Movimientos', 'Ventas', 'Detalle de ventas',
-  'Pagos', 'Gastos', 'Cortes', 'Bodega', 'Traspasos', 'Equivalencias', 'Movimientos bodega']
+  'Pagos', 'Gastos', 'Cortes', 'Apartados', 'Abonos de apartados', 'Bodega', 'Traspasos', 'Equivalencias',
+  'Movimientos bodega']
 
 const SOYA_1KG: LineaRegistro = {
   productoId: 'ceras-soya-apf-1-kg', nombre: 'Soya APF 1 kg', categoriaId: 'ceras', cantidad: 2, precio: 135,
@@ -109,7 +110,7 @@ test.describe('Hoja · Apps Script', () => {
       [{ version: 1, clave: 'otra-clave', entorno: 'qa' }, 'clave'],
       [{ version: 1, entorno: 'qa' }, 'clave'],
       [{ version: 1, clave, entorno: 'produccion' }, 'entorno'],
-      [{ version: 2, clave, entorno: 'qa' }, 'version'],
+      [{ version: 3, clave, entorno: 'qa' }, 'version'],
     ]
     for (const [peticion, error] of casos) {
       const r = hoja.llamar({ ...peticion, accion: 'sincronizar', datos: { ventas: [venta] } })

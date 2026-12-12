@@ -85,6 +85,10 @@ la respuesta, y sin contestar la consulta previa de CORS.
   (entradas, conteos, traspasos y equivalencias; HS-21 a HS-27) y la casilla
   de registro de la hoja (HS-28 a HS-34; el disparador `onEdit` se simula, lo
   real se prueba a mano en MA-04).
+  Apartados con el protocolo 2 (HS-35 a HS-41, `tests/hoja/apartados.spec.ts`):
+  apartados y abonos, producción de la dueña, entrega con anticipo aplicado,
+  cancelación, rechazos, compatibilidad con la app de protocolo 1 y hojas
+  preparadas antes.
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias, y la
   medida de pantalla de la tablet (SI-12).
