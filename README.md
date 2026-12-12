@@ -93,6 +93,10 @@ la respuesta, y sin contestar la consulta previa de CORS.
   `tablet-8-7-vertical`: nada se sale de lado, el camino de la venta (vender →
   cobrar → ticket) cabe sin desplazar la página y los botones principales miden
   al menos 44 px. El resto de las pruebas corre a 1280×800.
+- `tests/ventas-simultaneas/` (**TV**): hasta 3 ventas abiertas a la vez como
+  pestañas: cada una con su carrito y su cobro, folios propios, bloqueo de la
+  venta con pagos («Reabrir la venta»), recarga, existencias compartidas y el
+  corte con ventas abiertas (TV-01 a TV-06).
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
