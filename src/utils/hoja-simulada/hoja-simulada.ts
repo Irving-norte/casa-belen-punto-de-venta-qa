@@ -62,7 +62,7 @@ export interface RespuestaHoja {
   mensaje?: string
   entorno?: EntornoHoja
   hoja?: string
-  aceptados?: { ventas: string[]; gastos: string[]; cajas: string[] }
+  aceptados?: { ventas: string[]; gastos: string[]; cajas: string[]; apartados?: string[]; abonos?: string[] }
   rechazados?: { tipo: string; id: string; motivo: string }[]
   catalogo?: {
     categorias: { id: string; nombre: string }[]
@@ -78,6 +78,8 @@ export interface RespuestaHoja {
     errores: { pestana: string; fila: number; mensaje: string }[]
   }
   existencias?: Record<string, { cantidad: number; unidad: string }>
+  /** Protocolo 2: lo que la dueña marcó en «Producción» de los apartados abiertos. */
+  apartados?: Record<string, '' | 'en-produccion' | 'listo'>
   /** Solo en «sincronizar»: estado del reporte de las cajas subidas o consultadas. */
   reportes?: Record<string, EstadoReporteHoja>
   /** Solo en «reporte». */
