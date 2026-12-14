@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
-export type Seccion = 'Vender' | 'Ventas del día' | 'Gastos' | 'Corte'
+export type Seccion = 'Vender' | 'Ventas del día' | 'Apartados' | 'Gastos' | 'Corte'
 
 /** Encabezado: pestañas, franja de QA, estado de la hoja y de la caja. */
 export class Navegacion {

@@ -148,4 +148,80 @@ test.describe('Tablet de 8.7"', () => {
     await expect(page.getByTestId('medida-pantalla')).toBeVisible()
     await sinDesplazamientoHorizontal(page, 'Sincronización')
   })
+
+  test('TB-06 Apartados: la lista y el alta en tres pasos no se salen de lado y los botones son grandes', async ({
+    app,
+    cajaAbierta,
+    page,
+  }, testInfo) => {
+    void cajaAbierta
+    const { apartados } = app
+    await app.navegacion.ir('Apartados')
+    await expect(apartados.titulo).toBeVisible()
+    await sinDesplazamientoHorizontal(page, 'Apartados')
+    await alMenos44(apartados.nuevo, 'Nuevo apartado')
+    if (horizontal(testInfo.project.name)) {
+      await dentroDeLaPantalla(page, apartados.nuevo, 'Nuevo apartado')
+      await dentroDeLaPantalla(page, apartados.buscar, 'Buscador')
+    }
+
+    await apartados.nuevo.click()
+    await apartados.llenarPedido({ titulo: 'Cirio de boda', precio: 800 })
+    await sinDesplazamientoHorizontal(page, 'Alta · pedido')
+    await alMenos44(apartados.siguiente, 'Siguiente')
+    await apartados.siguiente.click()
+    await apartados.llenarCliente({ cliente: 'Ana López', telefono: '5512345678' })
+    await sinDesplazamientoHorizontal(page, 'Alta · cliente')
+    await apartados.siguiente.click()
+
+    await test.step('Paso 3: teclado, fechas, resumen y «Registrar» a la vez', async () => {
+      await apartados.llenarAnticipo({ anticipo: { forma: 'Efectivo', monto: 300 }, entrega: 'Mañana' })
+      await sinDesplazamientoHorizontal(page, 'Alta · anticipo')
+      await alMenos44(apartados.registrar, 'Registrar apartado')
+      await alMenos44(apartados.teclado.tecla('5'), 'Tecla del teclado')
+      if (horizontal(testInfo.project.name)) {
+        await dentroDeLaPantalla(page, apartados.formaAnticipo('Efectivo'), 'Forma de pago del anticipo')
+        await dentroDeLaPantalla(page, apartados.teclado.tecla('0'), 'Tecla 0')
+        await dentroDeLaPantalla(page, apartados.atajoFecha('Mañana'), 'Fecha de entrega')
+        await dentroDeLaPantalla(page, apartados.resumen, 'Resumen')
+        await dentroDeLaPantalla(page, apartados.registrar, 'Registrar apartado')
+      }
+    })
+  })
+
+  test('TB-07 Apartados: el detalle y la entrega (cobro del saldo) caben en la tablet', async ({ app, cajaAbierta, page }, testInfo) => {
+    void cajaAbierta
+    const { apartados, cobrar } = app
+    await app.navegacion.ir('Apartados')
+    await apartados.crear({
+      titulo: 'Cirio de boda', precio: 800, cliente: 'Ana López',
+      anticipo: { forma: 'Efectivo', monto: 300 }, entrega: 'En 3 días',
+    })
+
+    await test.step('Detalle: entregar, abonar y cancelar al alcance, sin salirse de lado', async () => {
+      await sinDesplazamientoHorizontal(page, 'Detalle del apartado')
+      await alMenos44(apartados.entregarBoton, 'Entregar y cobrar saldo')
+      await alMenos44(apartados.abonar, 'Agregar abono')
+      if (horizontal(testInfo.project.name)) {
+        await dentroDeLaPantalla(page, apartados.entregarBoton, 'Entregar y cobrar saldo')
+        await dentroDeLaPantalla(page, apartados.abonar, 'Agregar abono')
+        await dentroDeLaPantalla(page, apartados.cancelar, 'Cancelar apartado')
+      }
+    })
+
+    await test.step('Entrega: con el anticipo aplicado, el cobro del saldo se ve completo', async () => {
+      await apartados.entregarBoton.click()
+      await expect(cobrar.titulo).toBeVisible()
+      await sinDesplazamientoHorizontal(page, 'Entrega')
+      await alMenos44(cobrar.registrar('Efectivo'), 'Registrar pago')
+      if (horizontal(testInfo.project.name)) {
+        await dentroDeLaPantalla(page, cobrar.forma('Efectivo'), 'Forma de pago')
+        await dentroDeLaPantalla(page, cobrar.teclado.tecla('0'), 'Tecla 0')
+        await dentroDeLaPantalla(page, cobrar.registrar('Efectivo'), 'Registrar pago')
+        await dentroDeLaPantalla(page, cobrar.falta, 'Cuánto falta')
+      }
+      await cobrar.pagar({ forma: 'Efectivo', entregado: 500 })
+      await alMenos44(apartados.entregarYTerminar, 'Entregar y terminar')
+    })
+  })
 })

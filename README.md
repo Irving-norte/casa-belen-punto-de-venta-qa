@@ -101,6 +101,14 @@ la respuesta, y sin contestar la consulta previa de CORS.
   pestañas: cada una con su carrito y su cobro, folios propios, bloqueo de la
   venta con pagos («Reabrir la venta»), recarga, existencias compartidas y el
   corte con ventas abiertas (TV-01 a TV-06).
+- `tests/apartados/` (**AP**): los apartados (pedidos con anticipo) de punta a
+  punta con la hoja simulada: alta en tres pasos, abonos, entrega cobrando el
+  saldo con el anticipo aplicado, cancelación con anticipo retenido, el corte
+  con anticipos, validaciones, lista por fecha de entrega, producción de la
+  dueña, sin internet, comprobante impreso y datos de antes de los apartados
+  (AP-01 a AP-11). El teléfono del cliente solo debe aparecer en la pestaña
+  «Apartados» de la hoja. Las pantallas de apartados también se revisan en la
+  tablet de 8.7" (TB-06 y TB-07).
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
