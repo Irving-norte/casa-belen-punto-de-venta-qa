@@ -10,6 +10,13 @@ export const RENGLONES_CORTE = {
   transferencia: 'corte-transferencia',
   fondo: 'corte-fondo',
   masEfectivo: 'corte-mas-efectivo',
+  anticipoAplicado: 'corte-anticipo-aplicado',
+  anticiposRecibidos: 'corte-anticipos-recibidos',
+  anticiposEfectivo: 'corte-anticipos-efectivo',
+  anticiposTarjeta: 'corte-anticipos-tarjeta',
+  anticiposTransferencia: 'corte-anticipos-transferencia',
+  anticiposRetenidos: 'corte-anticipos-retenidos',
+  masAnticipos: 'corte-mas-anticipos',
   gastos: 'corte-gastos',
   esperado: 'corte-esperado',
 } as const

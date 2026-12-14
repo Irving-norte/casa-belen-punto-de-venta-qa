@@ -3,6 +3,7 @@ import { Navegacion } from '@/components'
 import { FONDO_INICIAL } from '@/constants'
 import {
   AperturaPage,
+  ApartadosPage,
   CobrarPage,
   CortePage,
   GastosPage,
@@ -19,6 +20,7 @@ import { ImpresoraSimulada } from './impresora'
 export interface Pantallas {
   navegacion: Navegacion
   apertura: AperturaPage
+  apartados: ApartadosPage
   vender: VenderPage
   cobrar: CobrarPage
   ticket: TicketPage
@@ -69,6 +71,7 @@ export const test = base.extend<Fixtures>({
     await use({
       navegacion: new Navegacion(page),
       apertura: new AperturaPage(page),
+      apartados: new ApartadosPage(page),
       vender: new VenderPage(page),
       cobrar: new CobrarPage(page),
       ticket: new TicketPage(page),
