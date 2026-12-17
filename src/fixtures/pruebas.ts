@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test'
-import { Navegacion } from '@/components'
+import { Campana, Navegacion } from '@/components'
 import { FONDO_INICIAL } from '@/constants'
 import {
   AperturaPage,
@@ -19,6 +19,7 @@ import { ImpresoraSimulada } from './impresora'
 /** Todas las pantallas de la app, listas para cada prueba. */
 export interface Pantallas {
   navegacion: Navegacion
+  campana: Campana
   apertura: AperturaPage
   apartados: ApartadosPage
   vender: VenderPage
@@ -70,6 +71,7 @@ export const test = base.extend<Fixtures>({
     void datosLimpios
     await use({
       navegacion: new Navegacion(page),
+      campana: new Campana(page),
       apertura: new AperturaPage(page),
       apartados: new ApartadosPage(page),
       vender: new VenderPage(page),

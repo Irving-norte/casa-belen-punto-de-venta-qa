@@ -109,6 +109,13 @@ la respuesta, y sin contestar la consulta previa de CORS.
   (AP-01 a AP-11). El teléfono del cliente solo debe aparecer en la pestaña
   «Apartados» de la hoja. Las pantallas de apartados también se revisan en la
   tablet de 8.7" (TB-06 y TB-07).
+- `tests/apartados/campana.spec.ts` (**CA**): la campana de entregas urgentes
+  del encabezado: solo con caja abierta, qué cuenta (vencidos, hoy y hasta 7
+  días; solo abiertos), orden y renglones, sube al registrar y baja al cancelar,
+  no cambia el corte, cierres del menú (fuera, Escape, navegar), sin internet y
+  cambio de día (CA-01 a CA-08). Para fechas vencidas deja apartados directo en
+  la base local (`sembrarApartados`); no los sube a la hoja. En la tablet de 8.7"
+  se revisa en TB-08.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
