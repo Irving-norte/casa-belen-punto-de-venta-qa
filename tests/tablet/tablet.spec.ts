@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@/fixtures'
+import { instalarNotificaciones } from '@/utils'
 
 /**
  * TB — La app en la tablet de 8.7" (caso apretado: 960×540 horizontal y 540×960
@@ -222,6 +223,38 @@ test.describe('Tablet de 8.7"', () => {
       }
       await cobrar.pagar({ forma: 'Efectivo', entregado: 500 })
       await alMenos44(apartados.entregarYTerminar, 'Entregar y terminar')
+    })
+  })
+  test('TB-08 Avisos de apartados: la invitación a activarlos cabe en la lista y en el detalle y el botón se toca con el dedo', async ({
+    app,
+    cajaAbierta,
+    page,
+  }, testInfo) => {
+    void cajaAbierta
+    const { apartados } = app
+    await instalarNotificaciones(page, 'default')
+
+    await test.step('Lista de apartados', async () => {
+      await app.navegacion.ir('Apartados')
+      await expect(apartados.invitacionAvisos).toBeVisible()
+      await sinDesplazamientoHorizontal(page, 'Apartados con la invitación a los avisos')
+      await alMenos44(apartados.activarAvisos, 'Activar avisos')
+      if (horizontal(testInfo.project.name)) {
+        await dentroDeLaPantalla(page, apartados.activarAvisos, 'Activar avisos')
+        await dentroDeLaPantalla(page, apartados.nuevo, 'Nuevo apartado')
+        await dentroDeLaPantalla(page, apartados.buscar, 'Buscador')
+      }
+    })
+
+    await test.step('Detalle del apartado recién guardado', async () => {
+      await apartados.crear({
+        titulo: 'Cirio de boda', cliente: 'Ana López', precio: 800, anticipo: { forma: 'Efectivo', monto: 300 }, entrega: 'En 3 días',
+      })
+      await expect(apartados.invitacionAvisos).toBeVisible()
+      await sinDesplazamientoHorizontal(page, 'Detalle con la invitación a los avisos')
+      await alMenos44(apartados.activarAvisos, 'Activar avisos')
+      await alMenos44(apartados.entregarBoton, 'Entregar y cobrar saldo')
+      if (horizontal(testInfo.project.name)) await dentroDeLaPantalla(page, apartados.entregarBoton, 'Entregar y cobrar saldo')
     })
   })
 })

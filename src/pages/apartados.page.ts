@@ -59,6 +59,10 @@ export class ApartadosPage {
   readonly canceladoAviso: Locator
   readonly dialogo: Dialogo
   readonly entregarYTerminar: Locator
+  // ----- Avisos en la tablet -----
+  readonly invitacionAvisos: Locator
+  readonly activarAvisos: Locator
+  readonly avisosBloqueados: Locator
 
   constructor(private readonly page: Page) {
     const main = page.getByRole('main')
@@ -103,6 +107,9 @@ export class ApartadosPage {
     this.canceladoAviso = page.getByTestId('apartado-cancelado')
     this.dialogo = new Dialogo(page)
     this.entregarYTerminar = main.getByRole('button', { name: 'Entregar y terminar' })
+    this.invitacionAvisos = page.getByTestId('activar-avisos')
+    this.activarAvisos = page.getByTestId('activar-avisos-boton')
+    this.avisosBloqueados = page.getByTestId('avisos-bloqueados')
   }
 
   fila(folio: string): Locator {

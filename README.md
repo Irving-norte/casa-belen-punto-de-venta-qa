@@ -109,6 +109,14 @@ la respuesta, y sin contestar la consulta previa de CORS.
   (AP-01 a AP-11). El teléfono del cliente solo debe aparecer en la pestaña
   «Apartados» de la hoja. Las pantallas de apartados también se revisan en la
   tablet de 8.7" (TB-06 y TB-07).
+- `tests/apartados/avisos.spec.ts` (**AV**): las notificaciones de apartados en
+  la tablet, una por apartado con su título y los días que faltan para la
+  entrega: al guardar, al cambiar la fecha y como recordatorio una vez al día;
+  sin permiso o con el permiso bloqueado; que se retiran al cancelar; y que no
+  cambian ningún total del corte ni de Ventas del día (AV-01 a AV-07). Una
+  `Notification` de prueba (`src/utils/notificaciones.ts`) anota lo que la app
+  manda; AV-07 usa el service worker real. Su tamaño en la tablet de 8.7" es
+  TB-08. La notificación real del panel de Android es el caso manual MA-05.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
