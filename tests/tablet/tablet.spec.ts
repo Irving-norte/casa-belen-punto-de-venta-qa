@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '@/fixtures'
+import { sembrarApartados } from '@/utils'
 
 /**
  * TB — La app en la tablet de 8.7" (caso apretado: 960×540 horizontal y 540×960
@@ -222,6 +223,46 @@ test.describe('Tablet de 8.7"', () => {
       }
       await cobrar.pagar({ forma: 'Efectivo', entregado: 500 })
       await alMenos44(apartados.entregarYTerminar, 'Entregar y terminar')
+    })
+  })
+
+  test('TB-08 La campana de entregas cabe en el encabezado (un solo renglón en horizontal) y su menú se ve completo', async ({
+    app,
+    cajaAbierta,
+    page,
+  }, testInfo) => {
+    void cajaAbierta
+    const { campana } = app
+    await sembrarApartados(page, [
+      { titulo: 'Recuerdos para bautizo con un nombre muy largo para ver cómo se corta', dias: -2 },
+      { titulo: 'Cirios para boda', dias: 3 },
+      { titulo: 'Velas de aniversario', dias: 6 },
+    ])
+    await expect(campana.numero).toHaveText('3')
+
+    await test.step('Encabezado: la campana está completa, mide al menos 44 px y no lo parte en dos renglones', async () => {
+      await sinDesplazamientoHorizontal(page, 'Vender con la campana')
+      await dentroDeLaPantalla(page, campana.boton, 'Campana')
+      const caja = (await campana.boton.boundingBox())!
+      expect(caja.width, 'Campana: muy angosta para el dedo').toBeGreaterThanOrEqual(44)
+      expect(caja.height, 'Campana: muy baja para el dedo').toBeGreaterThanOrEqual(44)
+      if (horizontal(testInfo.project.name)) {
+        const encabezado = (await page.locator('header').boundingBox())!
+        expect(encabezado.height, 'El encabezado se partió en dos renglones').toBeLessThanOrEqual(48)
+      }
+    })
+
+    await test.step('Menú: completo en pantalla, con renglones de 56 px y sin sacar la página de lado', async () => {
+      await campana.abrir()
+      await dentroDeLaPantalla(page, campana.menu, 'Menú de entregas')
+      await sinDesplazamientoHorizontal(page, 'Menú de entregas')
+      await expect(campana.renglones).toHaveCount(3)
+      expect((await campana.renglones.first().boundingBox())!.height).toBe(56)
+      // El título largo se corta con puntos suspensivos y no empuja el menú.
+      const { ancho, visible } = await campana.renglones
+        .first()
+        .evaluate((e) => ({ ancho: e.scrollWidth, visible: e.clientWidth }))
+      expect(ancho).toBeLessThanOrEqual(visible)
     })
   })
 })
