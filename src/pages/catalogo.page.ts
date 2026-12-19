@@ -8,6 +8,9 @@ export class CatalogoPage {
   readonly guardado: Locator
   readonly buscador: Locator
   readonly filtroCategoria: Locator
+  /** «Actualizado hace X min»: la lista se pinta con la última lectura guardada. */
+  readonly actualizado: Locator
+  readonly actualizar: Locator
   readonly verInactivos: Locator
   readonly nuevo: Locator
   readonly filas: Locator
@@ -40,6 +43,8 @@ export class CatalogoPage {
     this.guardado = page.getByTestId('catalogo-guardado')
     this.buscador = page.getByLabel('Buscar producto')
     this.filtroCategoria = page.getByTestId('filtro-categoria')
+    this.actualizado = page.getByTestId('catalogo-actualizado')
+    this.actualizar = page.getByTestId('catalogo-actualizar')
     this.verInactivos = page.getByTestId('ver-inactivos')
     this.nuevo = page.getByTestId('nuevo-producto')
     this.filas = page.getByTestId('producto-fila')
