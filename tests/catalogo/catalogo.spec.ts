@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { CATALOGO_INICIAL, urlDePruebas } from '@/constants'
 import { VENTAS_GENERAL } from '@/data'
 import { expect, test } from '@/fixtures/hoja'
@@ -220,6 +221,169 @@ test.describe('Catálogo · Productos', () => {
 
     await context.setOffline(false)
     await expect(app.catalogo.nuevo).toBeVisible()
+  })
+})
+
+test.describe('Catálogo · Lectura guardada en la tablet', () => {
+  test.skip(
+    !appServidaLocalmente(urlDePruebas()) || !hayAppsScript(),
+    'Necesita la app servida localmente y su Apps Script: npm run sitio:local y npm run test:local',
+  )
+
+  const pedidas = (hoja: { peticiones: { accion: string }[] }, accion: string) =>
+    hoja.peticiones.filter((p) => p.accion === accion).length
+  /** Adelanta el reloj de la app: lo guardado queda viejo (vigencia de 3 min). */
+  const envejecer = (page: Page) => page.clock.setFixedTime(new Date(Date.now() + 4 * 60_000))
+
+  test('CG-13 Reabrir con una lectura reciente pinta al instante y no le pide nada a la hoja', async ({
+    app, hoja, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrir()
+    await expect(app.catalogo.fila('Mechero')).toBeVisible()
+    await app.catalogo.pestanaExistencias.click()
+    await expect(app.catalogo.existencia('Mechero')).toBeVisible()
+
+    await page.reload()
+    await expect(app.catalogo.existencia('Mechero')).toBeVisible()
+    await app.catalogo.pestanaProductos.click()
+    await expect(app.catalogo.fila('Mechero')).toBeVisible()
+    await expect(app.catalogo.actualizado).toHaveText('Actualizado hace un momento')
+    expect(pedidas(hoja, 'catalogo')).toBe(1)
+    expect(pedidas(hoja, 'inventario')).toBe(1)
+
+    await test.step('«Actualizar» sí vuelve a pedir', async () => {
+      hoja.editarProducto(CLAVE_MECHERO, 'Precio General', 120)
+      await app.catalogo.actualizar.click()
+      await expect(app.catalogo.fila('Mechero')).toContainText('$120')
+      expect(pedidas(hoja, 'catalogo')).toBe(2)
+    })
+  })
+
+  test('CG-14 Con una lectura vieja, la lista sale de inmediato y se actualiza con un solo pedido de fondo', async ({
+    app, hoja, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrir()
+    await expect(app.catalogo.fila('Mechero')).toContainText('$95')
+    hoja.editarProducto(CLAVE_MECHERO, 'Precio General', 120)
+    hoja.demora = 2000
+    await envejecer(page)
+    await page.reload()
+    await envejecer(page)
+
+    await expect(app.catalogo.fila('Mechero')).toContainText('$95', { timeout: 1500 })
+    await expect(app.catalogo.actualizado).toHaveText('Actualizando…')
+    await expect(app.catalogo.fila('Mechero')).toContainText('$120')
+    expect(pedidas(hoja, 'catalogo')).toBe(2)
+  })
+
+  test('CG-15 Una venta que ya subió se sigue descontando aunque las existencias sean de antes', async ({
+    app, hoja, hojaVinculada, cajaAbierta,
+  }) => {
+    void hojaVinculada
+    void cajaAbierta
+    const PABILO = 'Pabilo con ficha grande'
+    await app.navegacion.ir('Catálogo')
+    await app.catalogo.pestanaExistencias.click()
+    await app.catalogo.existencia(PABILO).getByRole('button', { name: /Contar/ }).click()
+    await app.catalogo.teclear('20')
+    await app.catalogo.guardarAjuste.click()
+    await expect(app.catalogo.existencia(PABILO).getByTestId('existencia-cantidad')).toContainText('20 pzas')
+
+    await registrarVenta(app, VG_02, null, { imprimirTicket: false, revisarVentasDelDia: false })
+    await expect(app.navegacion.estadoHoja).toHaveText('Hoja al día')
+
+    await app.navegacion.ir('Catálogo')
+    await app.catalogo.pestanaExistencias.click()
+    await expect(app.catalogo.existencia(PABILO).getByTestId('existencia-cantidad')).toContainText('10 pzas')
+    expect(pedidas(hoja, 'inventario')).toBe(1)
+  })
+
+  test('CG-16 Si el Mínimo cambia en la hoja con «Ajustar» abierto, guardar un conteo no lo pisa', async ({
+    app, hoja, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    await expect(app.catalogo.existencia('Mechero')).toBeVisible()
+    hoja.teclearEnExistencias(CLAVE_MECHERO, 'Mínimo', 9)
+    hoja.demora = 2000
+    await envejecer(page)
+    await page.reload()
+    await envejecer(page)
+
+    await app.catalogo.existencia('Mechero').getByRole('button', { name: /Contar Mechero/ }).click()
+    await expect(app.catalogo.existencia('Mechero')).toContainText('Mín. 9')
+    hoja.demora = 0
+    await app.catalogo.teclear('5')
+    await app.catalogo.guardarAjuste.click()
+    await expect(app.catalogo.existenciasGuardado).toContainText('conteo 5')
+    expect(hoja.renglones('Existencias').find((e) => e.Clave === CLAVE_MECHERO)).toMatchObject({ Existencia: 5, Mínimo: 9 })
+  })
+
+  test('CG-17 Una lectura lenta no revierte lo que se acaba de guardar', async ({
+    app, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    const cantidad = app.catalogo.existencia('Mechero').getByTestId('existencia-cantidad')
+    await expect(cantidad).toHaveText('—')
+
+    let soltar = () => {}
+    const espera = new Promise<void>((r) => (soltar = r))
+    let entregada = false
+    await page.route(/\/exec$/, async (ruta) => {
+      const cuerpo = JSON.parse(ruta.request().postData() ?? '{}') as { accion?: string }
+      if (cuerpo.accion !== 'inventario') return ruta.fallback()
+      // La hoja contesta antes del conteo, pero la respuesta llega después.
+      const respuesta = await ruta.fetch()
+      await espera
+      await ruta.fulfill({ response: respuesta })
+      entregada = true
+    })
+    await app.catalogo.actualizar.click()
+    await app.catalogo.existencia('Mechero').getByRole('button', { name: /Contar Mechero/ }).click()
+    await app.catalogo.teclear('5')
+    await app.catalogo.guardarAjuste.click()
+    await expect(cantidad).toContainText('5 pzas')
+
+    soltar()
+    await expect(app.catalogo.actualizar).toBeEnabled()
+    expect(entregada).toBe(true)
+    await expect(cantidad).toContainText('5 pzas')
+  })
+
+  test('CG-18 Un formulario sin tocar toma lo nuevo de la hoja; sin internet se ve lo guardado y al desvincular se borra', async ({
+    app, hoja, hojaVinculada, page, context,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrir()
+    await app.catalogo.fila('Mechero').click()
+    await expect(app.catalogo.general).toHaveValue('95')
+
+    await test.step('El formulario abre con lo guardado y se pone al día', async () => {
+      hoja.editarProducto(CLAVE_MECHERO, 'Precio General', 120)
+      await envejecer(page)
+      await page.reload()
+      await envejecer(page)
+      await expect(app.catalogo.general).toHaveValue('120')
+    })
+
+    await test.step('Sin internet se consulta lo guardado', async () => {
+      await app.catalogo.abrir()
+      await context.setOffline(true)
+      await expect(app.catalogo.fila('Mechero')).toContainText('$120')
+      await expect(app.catalogo.actualizado).toContainText('Sin internet')
+      await context.setOffline(false)
+    })
+
+    await test.step('Desvincular borra lo guardado', async () => {
+      await app.sincronizacion.abrir()
+      await app.sincronizacion.confirmarDesvincular()
+      await app.catalogo.abrir()
+      await expect(app.catalogo.error).toContainText('no está vinculada')
+      await expect(app.catalogo.filas).toHaveCount(0)
+    })
   })
 })
 

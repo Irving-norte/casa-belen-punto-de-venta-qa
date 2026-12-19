@@ -81,7 +81,7 @@ test.describe('Campana de entregas urgentes', () => {
     await test.step('Del más próximo al más lejano, solo título y fecha de entrega', async () => {
       expect(await campana.titulos()).toEqual(['Ya vencido', 'Entrega de hoy', 'En 3 días', 'Límite de 7 días'])
       const hoy = campana.renglones.nth(1)
-      await expect(hoy).toContainText(/Entrega \w{3,4} \d{1,2} \w{3}/)
+      await expect(hoy).toContainText(/Entrega \p{L}{3,4} \d{1,2} \p{L}{3}/u)
       await expect(hoy).not.toContainText('Cliente de prueba')
       await expect(hoy).not.toContainText('$')
     })

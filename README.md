@@ -124,7 +124,8 @@ la respuesta, y sin contestar la consulta previa de CORS.
   simulada (protocolo 3): productos (lista, alta, edición, conflicto con la
   hoja, sin internet) y Existencias (lista y filtros, contar, entrada y mínimo,
   ventas por subir, sin internet) y el modo guiado «Contar ahora» (CG-01 a
-  CG-12). En la tablet de 8.7" se revisa en TB-09 a TB-11.
+  CG-12) y la lectura guardada en la tablet: reabrir sin pedir, actualización
+  de fondo, mínimo, lecturas lentas y desvincular (CG-13 a CG-18). En la tablet de 8.7" se revisa en TB-09 a TB-11.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet
