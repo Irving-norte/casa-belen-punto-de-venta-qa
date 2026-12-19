@@ -89,6 +89,10 @@ la respuesta, y sin contestar la consulta previa de CORS.
   apartados y abonos, producción de la dueña, entrega con anticipo aplicado,
   cancelación, rechazos, compatibilidad con la app de protocolo 1 y hojas
   preparadas antes.
+  Catálogo desde la app con el protocolo 3 (HS-42 a HS-54,
+  `tests/hoja/catalogo.spec.ts`): leer todos los productos, crear y editar
+  (precios, variantes, sello «Actualizado», conflicto y «forzar»), inventario,
+  entradas, conteos y Mínimos de la tienda (idempotentes), y hojas de antes.
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias, y la
   medida de pantalla de la tablet (SI-12).
@@ -116,6 +120,11 @@ la respuesta, y sin contestar la consulta previa de CORS.
   cambio de día (CA-01 a CA-08). Para fechas vencidas deja apartados directo en
   la base local (`sembrarApartados`); no los sube a la hoja. En la tablet de 8.7"
   se revisa en TB-08.
+- `tests/catalogo/` (**CG**): la pestaña «Catálogo» de la app con la hoja
+  simulada (protocolo 3): productos (lista, alta, edición, conflicto con la
+  hoja, sin internet) y Existencias (lista y filtros, contar, entrada y mínimo,
+  ventas por subir, sin internet) y el modo guiado «Contar ahora» (CG-01 a
+  CG-12). En la tablet de 8.7" se revisa en TB-09 a TB-11.
 - `tests/reporte/` (**RC**): el reporte del corte por correo visto desde la
   tablet: sale solo al cerrar la caja, «Reporte enviado hoy …», reenviar con
   confirmación y «Correo enviado exitosamente», fallas del correo, sin internet

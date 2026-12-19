@@ -1,4 +1,5 @@
 export * from './apartados.page'
+export * from './catalogo.page'
 export * from './apertura.page'
 export * from './cobrar.page'
 export * from './corte.page'

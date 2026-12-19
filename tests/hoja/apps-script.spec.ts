@@ -110,7 +110,7 @@ test.describe('Hoja · Apps Script', () => {
       [{ version: 1, clave: 'otra-clave', entorno: 'qa' }, 'clave'],
       [{ version: 1, entorno: 'qa' }, 'clave'],
       [{ version: 1, clave, entorno: 'produccion' }, 'entorno'],
-      [{ version: 3, clave, entorno: 'qa' }, 'version'],
+      [{ version: 4, clave, entorno: 'qa' }, 'version'],
     ]
     for (const [peticion, error] of casos) {
       const r = hoja.llamar({ ...peticion, accion: 'sincronizar', datos: { ventas: [venta] } })

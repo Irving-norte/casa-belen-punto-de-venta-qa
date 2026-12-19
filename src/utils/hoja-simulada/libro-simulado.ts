@@ -50,7 +50,7 @@ export class PestanaSimulada {
   }
 
   getLastColumn(): number {
-    return Math.max(0, ...this.celdas.map((fila) => fila.length))
+    return this.celdas.reduce((mayor, fila) => Math.max(mayor, fila?.length ?? 0), 0)
   }
 
   getMaxRows(): number {

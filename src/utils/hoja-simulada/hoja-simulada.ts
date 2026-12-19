@@ -62,7 +62,11 @@ export interface RespuestaHoja {
   mensaje?: string
   entorno?: EntornoHoja
   hoja?: string
-  aceptados?: { ventas: string[]; gastos: string[]; cajas: string[]; apartados?: string[]; abonos?: string[] }
+  aceptados?: {
+    ventas: string[]; gastos: string[]; cajas: string[]; apartados?: string[]; abonos?: string[]
+    /** Protocolo 3 · «existencias». */
+    operaciones?: string[]; minimos?: string[]
+  }
   rechazados?: { tipo: string; id: string; motivo: string }[]
   catalogo?: {
     categorias: { id: string; nombre: string }[]
@@ -84,6 +88,41 @@ export interface RespuestaHoja {
   reportes?: Record<string, EstadoReporteHoja>
   /** Solo en «reporte». */
   reporte?: EstadoReporteHoja
+  /** Protocolo 3 · «catalogo» y «producto»: todos los productos de la hoja (activos o no). */
+  categorias?: { id: string; nombre: string }[]
+  productos?: ProductoDeHoja[]
+  errores?: { pestana: string; fila: number; mensaje: string }[]
+  /** Protocolo 3 · «producto»: el producto guardado y cuántos renglones nuevos de Existencias nacieron. */
+  producto?: ProductoDeHoja
+  existenciasNuevas?: number
+  /** Protocolo 3 · «inventario» y «existencias»: un renglón por renglón de Existencias. */
+  inventario?: RenglonDeInventario[]
+}
+
+/** Un producto como lo manda la hoja a la pantalla de Catálogo (precio en centavos). */
+export interface ProductoDeHoja {
+  id: string
+  nombre: string
+  categoriaId: string
+  activo: boolean
+  variantes: string[]
+  articulo: string
+  descuenta: string
+  /** «Actualizado» de la hoja en ms (null si nadie lo ha tocado). */
+  actualizado: number | null
+  precio?: Record<string, unknown>
+  error?: string
+}
+
+export interface RenglonDeInventario {
+  clave: string
+  nombre: string
+  variante: string
+  unidad: string
+  /** null = sin contar (la hoja no sabe cuánto hay). */
+  existencia: number | null
+  minimo: number | null
+  ultimoConteo: number | null
 }
 
 interface ScriptCargado extends Context {
@@ -109,6 +148,7 @@ interface ScriptCargado extends Context {
     negativos: string[]
     errores: { fila: number; mensaje: string }[]
   }
+  onEdit(e: { range: unknown }): void
   activarCasilla(): { nuevo: boolean }
   alMarcarCasilla(e: { range: unknown }): void
   registrarDesdeCasilla(ahora: Date): string | null
@@ -342,6 +382,16 @@ export class HojaSimulada {
     const rango = p.getRange(a1)
     rango.setValues([[valor]])
     if (this.disparadores.includes('alMarcarCasilla')) this.script.alMarcarCasilla({ range: rango })
+  }
+
+  /**
+   * Una persona escribe en la hoja (no el script): corre el disparador simple
+   * `onEdit`, que pone la hora en «Actualizado» de Productos.
+   */
+  escribirAMano(pestana: string, a1: string, valores: Valor[][]): void {
+    const rango = this.pestana(pestana).getRange(a1)
+    rango.setValues(valores)
+    this.script.onEdit({ range: rango })
   }
 
   /** Como pegar o escribir varias celdas a la vez (el disparador corre con el rango completo). */
