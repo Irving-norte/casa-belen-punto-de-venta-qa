@@ -89,6 +89,10 @@ la respuesta, y sin contestar la consulta previa de CORS.
   apartados y abonos, producción de la dueña, entrega con anticipo aplicado,
   cancelación, rechazos, compatibilidad con la app de protocolo 1 y hojas
   preparadas antes.
+  Catálogo desde la app con el protocolo 3 (HS-42 a HS-54,
+  `tests/hoja/catalogo.spec.ts`): leer todos los productos, crear y editar
+  (precios, variantes, sello «Actualizado», conflicto y «forzar»), inventario,
+  entradas, conteos y Mínimos de la tienda (idempotentes), y hojas de antes.
 - `tests/sincronizacion/` (**SI**): la app y el script juntos: vincular,
   subir solo, sin internet, fallas de la hoja, precios y existencias, y la
   medida de pantalla de la tablet (SI-12).
