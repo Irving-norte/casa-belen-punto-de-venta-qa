@@ -103,4 +103,26 @@ test.describe('Tablet de 8.7" · Catálogo', () => {
       expect(caja.height, `Tecla ${t}: muy bajita para el dedo`).toBeGreaterThanOrEqual(44)
     }
   })
+
+  test('TB-11 «Contar ahora»: la hoja guiada (avance, Saltar, Terminar y Guardar y seguir) cabe en la ventana', async ({
+    app, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    await expect(app.catalogo.existenciaFilas.first()).toBeVisible()
+    await dentroDeLaPantalla(page, app.catalogo.contarAhora, 'Contar ahora')
+    await app.catalogo.contarAhora.click()
+    await app.catalogo.teclear('3')
+    await sinDesplazamientoHorizontal(page, 'Contar ahora')
+    for (const [nombre, boton] of [
+      ['Hoja guiada', app.catalogo.hojaAjustar],
+      ['Avance', app.catalogo.contarAvance],
+      ['Saltar', app.catalogo.contarSaltar],
+      ['Terminar', app.catalogo.ajustarCancelar],
+      ['Guardar y seguir', app.catalogo.guardarAjuste],
+    ] as const) {
+      await dentroDeLaPantalla(page, boton, nombre)
+    }
+    await expect(app.catalogo.guardarAjuste).toHaveText('Guardar y seguir')
+  })
 })

@@ -17,7 +17,7 @@ test.describe('Catálogo · Productos', () => {
     'Necesita la app servida localmente y su Apps Script: npm run sitio:local y npm run test:local',
   )
 
-  test('CA-01 «Catálogo» es una pestaña del encabezado y lista los productos de la hoja', async ({
+  test('CG-01 «Catálogo» es una pestaña del encabezado y lista los productos de la hoja', async ({
     app, hoja, hojaVinculada, cajaAbierta, page,
   }) => {
     void hojaVinculada
@@ -62,7 +62,7 @@ test.describe('Catálogo · Productos', () => {
     })
   })
 
-  test('CA-02 Agregar un producto: queda en la hoja, estrena sus variantes en Existencias y se vende en la tablet', async ({
+  test('CG-02 Agregar un producto: queda en la hoja, estrena sus variantes en Existencias y se vende en la tablet', async ({
     app, hoja, hojaVinculada, cajaAbierta,
   }) => {
     void hojaVinculada
@@ -107,7 +107,7 @@ test.describe('Catálogo · Productos', () => {
     })
   })
 
-  test('CA-03 Editar un producto cambia el tipo de precio y deja intacto lo que solo vive en la hoja', async ({
+  test('CG-03 Editar un producto cambia el tipo de precio y deja intacto lo que solo vive en la hoja', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -143,7 +143,7 @@ test.describe('Catálogo · Productos', () => {
     })
   })
 
-  test('CA-04 Lo inválido no se manda a la hoja: máximo menor que el mínimo, alumno igual al general, nombre repetido', async ({
+  test('CG-04 Lo inválido no se manda a la hoja: máximo menor que el mínimo, alumno igual al general, nombre repetido', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -177,7 +177,7 @@ test.describe('Catálogo · Productos', () => {
     expect(hoja.peticiones.filter((p) => p.accion === 'producto')).toHaveLength(0)
   })
 
-  test('CA-05 Si el producto cambió en la hoja mientras se editaba, avisa y gana la edición de la tablet', async ({
+  test('CG-05 Si el producto cambió en la hoja mientras se editaba, avisa y gana la edición de la tablet', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -208,7 +208,7 @@ test.describe('Catálogo · Productos', () => {
     })
   })
 
-  test('CA-06 Sin internet no se edita nada: lo dice y se puede reintentar', async ({
+  test('CG-06 Sin internet no se edita nada: lo dice y se puede reintentar', async ({
     app, hoja, hojaVinculada, context,
   }) => {
     void hojaVinculada
@@ -232,7 +232,7 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     'Necesita la app servida localmente y su Apps Script: npm run sitio:local y npm run test:local',
   )
 
-  test('CA-07 Existencias lista cada renglón de la hoja; al principio todo está «sin contar» y no es 0', async ({
+  test('CG-07 Existencias lista cada renglón de la hoja; al principio todo está «sin contar» y no es 0', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -254,7 +254,7 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     await expect(app.catalogo.sinExistencias).toBeVisible()
   })
 
-  test('CA-08 Contar un renglón sin contar: la hoja registra el ajuste de conteo y el renglón queda en orden', async ({
+  test('CG-08 Contar un renglón sin contar: la hoja registra el ajuste de conteo y el renglón queda en orden', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -290,7 +290,7 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     })
   })
 
-  test('CA-09 Sumar lo que llegó y poner un mínimo: el renglón pasa a «Reabastecer» al llegar a ese número', async ({
+  test('CG-09 Sumar lo que llegó y poner un mínimo: el renglón pasa a «Reabastecer» al llegar a ese número', async ({
     app, hoja, hojaVinculada,
   }) => {
     void hojaVinculada
@@ -327,7 +327,7 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     })
   })
 
-  test('CA-10 Lo vendido que aún no sube a la hoja se resta, y no se cuenta hasta que la hoja esté al día', async ({
+  test('CG-10 Lo vendido que aún no sube a la hoja se resta, y no se cuenta hasta que la hoja esté al día', async ({
     app, hoja, hojaVinculada, cajaAbierta, page,
   }) => {
     void hojaVinculada
@@ -377,7 +377,7 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     })
   })
 
-  test('CA-11 Sin internet no se edita nada: Existencias lo dice y no registra', async ({
+  test('CG-11 Sin internet no se edita nada: Existencias lo dice y no registra', async ({
     app, hoja, hojaVinculada, context,
   }) => {
     void hojaVinculada
@@ -385,5 +385,43 @@ test.describe('Catálogo · Existencias de la tienda', () => {
     await app.catalogo.abrirExistencias()
     await expect(app.catalogo.existenciasError).toContainText('Sin internet')
     expect(hoja.renglones('Movimientos')).toHaveLength(0)
+  })
+
+  test('CG-12 «Contar ahora» recorre los renglones sin contar: guarda y sigue, salta, y avisa al terminar', async ({
+    app, hoja, hojaVinculada,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    await expect(app.catalogo.existenciaFilas.first()).toBeVisible()
+    const total = Number((await app.catalogo.contarAhora.innerText()).match(/\((\d+)\)/)![1])
+    expect(total).toBeGreaterThan(2)
+
+    await app.catalogo.contarAhora.click()
+    await expect(app.catalogo.contarAvance).toHaveText(`Contando 1 de ${total}`)
+    const primero = await app.catalogo.ajustarTitulo.innerText()
+    await expect(app.catalogo.modoEntrada).toHaveCount(0)
+
+    await test.step('Guardar el primero pasa al segundo', async () => {
+      await app.catalogo.teclear('7')
+      await app.catalogo.guardarAjuste.click()
+      await expect(app.catalogo.contarAvance).toHaveText(`Contando 2 de ${total}`)
+      await expect(app.catalogo.ajustarTitulo).not.toHaveText(primero)
+      await expect(app.catalogo.ajustarCantidad).toHaveText('0')
+    })
+
+    await test.step('Saltar pasa al tercero sin escribir nada en la hoja', async () => {
+      const antes = hoja.peticiones.length
+      await app.catalogo.contarSaltar.click()
+      await expect(app.catalogo.contarAvance).toHaveText(`Contando 3 de ${total}`)
+      expect(hoja.peticiones.length).toBe(antes)
+    })
+
+    await test.step('Terminar cierra y deja el resumen; el primero quedó contado', async () => {
+      await app.catalogo.ajustarCancelar.click()
+      await expect(app.catalogo.hojaAjustar).toHaveCount(0)
+      await expect(app.catalogo.existenciasGuardado).toContainText('1 conteo guardado')
+      await expect(app.catalogo.contarAhora).toContainText(`(${total - 1})`)
+      await expect(app.catalogo.existencia(primero).getByTestId('existencia-cantidad')).toContainText('7')
+    })
   })
 })

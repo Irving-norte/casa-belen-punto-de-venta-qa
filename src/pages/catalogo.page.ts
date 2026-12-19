@@ -81,6 +81,11 @@ export class CatalogoPage {
     this.modoEntrada = page.getByTestId('modo-entrada')
     this.modoConteo = page.getByTestId('modo-conteo')
     this.guardarAjuste = page.getByTestId('guardar-ajuste')
+    this.contarAhora = page.getByTestId('contar-ahora')
+    this.contarAvance = page.getByTestId('contar-avance')
+    this.contarSaltar = page.getByTestId('contar-saltar')
+    this.ajustarCancelar = page.getByTestId('ajustar-cancelar')
+    this.ajustarTitulo = page.getByTestId('ajustar-titulo')
   }
 
   async abrirExistencias(): Promise<void> {
@@ -123,6 +128,11 @@ export class CatalogoPage {
   readonly modoEntrada: Locator
   readonly modoConteo: Locator
   readonly guardarAjuste: Locator
+  readonly contarAhora: Locator
+  readonly contarAvance: Locator
+  readonly contarSaltar: Locator
+  readonly ajustarCancelar: Locator
+  readonly ajustarTitulo: Locator
 
   async abrir(): Promise<void> {
     await this.page.goto('./#/catalogo')
