@@ -4,6 +4,7 @@ import { FONDO_INICIAL } from '@/constants'
 import {
   AperturaPage,
   ApartadosPage,
+  CatalogoPage,
   CobrarPage,
   CortePage,
   GastosPage,
@@ -28,6 +29,7 @@ export interface Pantallas {
   ventas: VentasPage
   gastos: GastosPage
   corte: CortePage
+  catalogo: CatalogoPage
   vincular: VincularPage
   sincronizacion: SincronizacionPage
 }
@@ -80,6 +82,7 @@ export const test = base.extend<Fixtures>({
       ventas: new VentasPage(page),
       gastos: new GastosPage(page),
       corte: new CortePage(page),
+      catalogo: new CatalogoPage(page),
       vincular: new VincularPage(page),
       sincronizacion: new SincronizacionPage(page),
     })
