@@ -1,5 +1,7 @@
 import { CATALOGO_INICIAL, urlDePruebas } from '@/constants'
+import { VENTAS_GENERAL } from '@/data'
 import { expect, test } from '@/fixtures/hoja'
+import { registrarVenta } from '@/flows'
 import { appServidaLocalmente, hayAppsScript } from '@/utils/hoja-simulada'
 
 /**
@@ -218,5 +220,170 @@ test.describe('Catálogo · Productos', () => {
 
     await context.setOffline(false)
     await expect(app.catalogo.nuevo).toBeVisible()
+  })
+})
+
+const CLAVE_MECHERO = 'complementos-mechero'
+const VG_02 = VENTAS_GENERAL.find((c) => c.id === 'VG-02')!
+
+test.describe('Catálogo · Existencias de la tienda', () => {
+  test.skip(
+    !appServidaLocalmente(urlDePruebas()) || !hayAppsScript(),
+    'Necesita la app servida localmente y su Apps Script: npm run sitio:local y npm run test:local',
+  )
+
+  test('CA-07 Existencias lista cada renglón de la hoja; al principio todo está «sin contar» y no es 0', async ({
+    app, hoja, hojaVinculada,
+  }) => {
+    void hojaVinculada
+    const total = hoja.renglones('Existencias').length
+    await app.catalogo.abrir()
+    await app.catalogo.pestanaExistencias.click()
+    await expect(app.catalogo.existenciaFilas).toHaveCount(total)
+    await expect(app.catalogo.filtroExistencias('sin-contar')).toHaveText(`Sin contar (${total})`)
+    await expect(app.catalogo.filtroExistencias('reabastecer')).toHaveText('Reabastecer (0)')
+
+    const mechero = app.catalogo.existencia('Mechero')
+    await expect(mechero).toContainText('Sin contar')
+    await expect(mechero.getByTestId('existencia-cantidad')).toHaveText('—')
+    await expect(mechero.getByRole('button', { name: /Contar Mechero/ })).toBeVisible()
+
+    await app.catalogo.buscadorExistencias.fill('pigmento líquido')
+    await expect(app.catalogo.existencia('Pigmento líquido 10 ml · Azul')).toBeVisible()
+    await app.catalogo.buscadorExistencias.fill('zzz')
+    await expect(app.catalogo.sinExistencias).toBeVisible()
+  })
+
+  test('CA-08 Contar un renglón sin contar: la hoja registra el ajuste de conteo y el renglón queda en orden', async ({
+    app, hoja, hojaVinculada,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    await app.catalogo.existencia('Mechero').getByRole('button', { name: /Contar Mechero/ }).click()
+
+    await test.step('Solo se puede contar (no hay con qué sumar)', async () => {
+      await expect(app.catalogo.hojaAjustar).toBeVisible()
+      await expect(app.catalogo.modoEntrada).toBeDisabled()
+      await expect(app.catalogo.modoConteo).toBeChecked()
+      await expect(app.catalogo.guardarAjuste).toBeDisabled()
+    })
+
+    await test.step('Teclear 5 y ver lo que quedará', async () => {
+      await app.catalogo.teclear('5')
+      await expect(app.catalogo.ajustarCantidad).toHaveText('5')
+      await expect(app.catalogo.ajustarPrevia).toContainText('La hoja no tiene conteo → quedará 5 pzas')
+      await app.catalogo.ajustarNota.fill('Vitrina')
+      await app.catalogo.guardarAjuste.click()
+    })
+
+    await test.step('Queda en la hoja como Ajuste de la tablet', async () => {
+      await expect(app.catalogo.existenciasGuardado).toContainText('Mechero')
+      await expect(app.catalogo.hojaAjustar).toHaveCount(0)
+      expect(hoja.renglones('Movimientos')).toEqual([
+        expect.objectContaining({ Tipo: 'Ajuste', Clave: CLAVE_MECHERO, Cantidad: 5, Referencia: 'Tablet', Nota: 'Conteo: 5 · Vitrina' }),
+      ])
+      const fila = app.catalogo.existencia('Mechero')
+      await expect(fila.getByTestId('existencia-cantidad')).toContainText('5 pzas')
+      await expect(fila.getByTestId('existencia-estado')).toHaveText('En orden')
+      await expect(fila).toContainText('Último conteo: hoy')
+      await expect(app.catalogo.filtroExistencias('sin-contar')).not.toHaveText(/Sin contar \(0\)/)
+    })
+  })
+
+  test('CA-09 Sumar lo que llegó y poner un mínimo: el renglón pasa a «Reabastecer» al llegar a ese número', async ({
+    app, hoja, hojaVinculada,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    const fila = app.catalogo.existencia('Mechero')
+    await fila.getByRole('button', { name: /Contar Mechero/ }).click()
+    await app.catalogo.teclear('4')
+    await app.catalogo.guardarAjuste.click()
+    await expect(fila.getByTestId('existencia-cantidad')).toContainText('4 pzas')
+
+    await fila.getByRole('button', { name: /Ajustar Mechero/ }).click()
+    await expect(app.catalogo.modoEntrada).toBeChecked()
+    await app.catalogo.teclear('3')
+    await expect(app.catalogo.ajustarPrevia).toContainText('La hoja dice 4 pzas → quedará 7 pzas · +3 pzas')
+    await app.catalogo.ajustarMinimo.fill('7')
+    await app.catalogo.guardarAjuste.click()
+
+    await expect(app.catalogo.existenciasGuardado).toContainText('+3 pzas')
+    await expect(fila.getByTestId('existencia-cantidad')).toContainText('7 pzas')
+    await expect(fila.getByTestId('existencia-cantidad')).toContainText('Mín. 7')
+    await expect(fila.getByTestId('existencia-estado')).toHaveText('Reabastecer')
+    await expect(app.catalogo.filtroExistencias('reabastecer')).toHaveText('Reabastecer (1)')
+    expect(hoja.renglones('Existencias').find((e) => e.Clave === CLAVE_MECHERO)).toMatchObject({ Existencia: 7, Mínimo: 7 })
+    expect(hoja.renglones('Movimientos').at(-1)).toMatchObject({ Tipo: 'Entrada', Cantidad: 3, Referencia: 'Tablet' })
+
+    await test.step('Cambiar solo el mínimo (sin cantidad) también se guarda; vacío lo quita', async () => {
+      await fila.getByRole('button', { name: /Ajustar Mechero/ }).click()
+      await expect(app.catalogo.guardarAjuste).toBeDisabled()
+      await app.catalogo.ajustarMinimo.fill('')
+      await expect(app.catalogo.guardarAjuste).toHaveText('Guardar mínimo')
+      await app.catalogo.guardarAjuste.click()
+      await expect(fila.getByTestId('existencia-estado')).toHaveText('En orden')
+      expect(hoja.renglones('Movimientos')).toHaveLength(2)
+    })
+  })
+
+  test('CA-10 Lo vendido que aún no sube a la hoja se resta, y no se cuenta hasta que la hoja esté al día', async ({
+    app, hoja, hojaVinculada, cajaAbierta, page,
+  }) => {
+    void hojaVinculada
+    void cajaAbierta
+    const PABILO = 'Pabilo con ficha grande'
+
+    await test.step('Contar 20 pabilos', async () => {
+      await app.catalogo.abrirExistencias()
+      await app.catalogo.existencia(PABILO).getByRole('button', { name: /Contar/ }).click()
+      await app.catalogo.teclear('20')
+      await app.catalogo.guardarAjuste.click()
+      await expect(app.catalogo.existencia(PABILO).getByTestId('existencia-cantidad')).toContainText('20 pzas')
+    })
+
+    await test.step('La hoja no recibe ventas: la venta de 10 pabilos queda pendiente', async () => {
+      await page.route(/\/exec$/, async (ruta) => {
+        const cuerpo = JSON.parse(ruta.request().postData() ?? '{}') as { accion?: string }
+        if (cuerpo.accion === 'sincronizar') return ruta.abort()
+        return ruta.fallback()
+      })
+      await registrarVenta(app, VG_02, null, { imprimirTicket: false, revisarVentasDelDia: false })
+      await expect(app.navegacion.estadoHoja).toContainText('por subir')
+    })
+
+    await test.step('Existencias muestra 10: 20 de la hoja menos los 10 vendidos', async () => {
+      await app.navegacion.ir('Catálogo')
+      await app.catalogo.pestanaExistencias.click()
+      await expect(app.catalogo.existencia(PABILO).getByTestId('existencia-cantidad')).toContainText('10 pzas')
+    })
+
+    await test.step('Contar pide que la hoja esté al día primero', async () => {
+      await app.catalogo.existencia(PABILO).getByRole('button', { name: /Ajustar/ }).click()
+      await app.catalogo.modoConteo.click()
+      await app.catalogo.teclear('9')
+      await app.catalogo.guardarAjuste.click()
+      await expect(app.catalogo.ajustarError).toContainText('1 venta por subir')
+      expect(hoja.renglones('Movimientos').filter((m) => m.Tipo === 'Ajuste')).toHaveLength(1)
+    })
+
+    await test.step('Con la hoja de vuelta, sube la venta y registra el conteo contra lo real', async () => {
+      await page.unroute(/\/exec$/)
+      await app.catalogo.guardarAjuste.click()
+      await expect(app.catalogo.existenciasGuardado).toContainText('conteo 9')
+      expect(hoja.renglones('Ventas')).toHaveLength(1)
+      expect(hoja.existencia('pabilos-pabilo-con-ficha-grande')).toBe(9)
+      await expect(app.catalogo.existencia(PABILO).getByTestId('existencia-cantidad')).toContainText('9 pzas')
+    })
+  })
+
+  test('CA-11 Sin internet no se edita nada: Existencias lo dice y no registra', async ({
+    app, hoja, hojaVinculada, context,
+  }) => {
+    void hojaVinculada
+    await context.setOffline(true)
+    await app.catalogo.abrirExistencias()
+    await expect(app.catalogo.existenciasError).toContainText('Sin internet')
+    expect(hoja.renglones('Movimientos')).toHaveLength(0)
   })
 })

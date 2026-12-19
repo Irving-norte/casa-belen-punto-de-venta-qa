@@ -80,4 +80,27 @@ test.describe('Tablet de 8.7" · Catálogo', () => {
       await dentroDeLaPantalla(page, app.catalogo.guardar, 'Guardar')
     })
   })
+
+  test('TB-10 Existencias: la lista cabe y la hoja «Ajustar» muestra teclado, vista previa y «Guardar» completos', async ({
+    app, hojaVinculada, page,
+  }) => {
+    void hojaVinculada
+    await app.catalogo.abrirExistencias()
+    await expect(app.catalogo.existenciaFilas.first()).toBeVisible()
+    await sinDesplazamientoHorizontal(page, 'Existencias')
+    const boton = app.catalogo.existenciaFilas.first().getByTestId('existencia-ajustar')
+    await dentroDeLaPantalla(page, boton, 'Contar')
+    expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+    await boton.click()
+    await app.catalogo.teclear('12')
+    await expect(app.catalogo.ajustarCantidad).toHaveText('12')
+    await sinDesplazamientoHorizontal(page, 'Ajustar existencia')
+    await dentroDeLaPantalla(page, app.catalogo.hojaAjustar, 'Hoja Ajustar')
+    await dentroDeLaPantalla(page, app.catalogo.guardarAjuste, 'Guardar conteo')
+    for (const t of ['1', '5', '0']) {
+      const caja = (await app.catalogo.hojaAjustar.getByRole('button', { name: t, exact: true }).boundingBox())!
+      expect(caja.height, `Tecla ${t}: muy bajita para el dedo`).toBeGreaterThanOrEqual(44)
+    }
+  })
 })

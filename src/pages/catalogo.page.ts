@@ -62,7 +62,67 @@ export class CatalogoPage {
     this.errorAlGuardar = page.getByTestId('error-guardar')
     this.conflicto = page.getByTestId('aviso-conflicto')
     this.soloEnLaHoja = page.getByTestId('solo-en-la-hoja')
+
+    this.pestanaProductos = main.getByRole('link', { name: 'Productos', exact: true })
+    this.pestanaExistencias = main.getByRole('link', { name: 'Existencias', exact: true })
+    this.existenciaFilas = page.getByTestId('existencia-fila')
+    this.existenciasCargando = page.getByTestId('existencias-cargando')
+    this.existenciasError = page.getByTestId('existencias-error')
+    this.existenciasGuardado = page.getByTestId('existencias-guardado')
+    this.buscadorExistencias = page.getByLabel('Buscar existencia')
+    this.sinExistencias = page.getByTestId('sin-existencias')
+    this.hojaAjustar = page.getByTestId('hoja-ajustar')
+    this.ajustarActual = page.getByTestId('ajustar-actual')
+    this.ajustarCantidad = page.getByTestId('ajustar-cantidad')
+    this.ajustarPrevia = page.getByTestId('ajustar-previa')
+    this.ajustarMinimo = page.getByTestId('ajustar-minimo')
+    this.ajustarNota = page.getByTestId('ajustar-nota')
+    this.ajustarError = page.getByTestId('ajustar-error')
+    this.modoEntrada = page.getByTestId('modo-entrada')
+    this.modoConteo = page.getByTestId('modo-conteo')
+    this.guardarAjuste = page.getByTestId('guardar-ajuste')
   }
+
+  async abrirExistencias(): Promise<void> {
+    await this.page.goto('./#/catalogo/existencias')
+  }
+
+  filtroExistencias(filtro: 'todo' | 'reabastecer' | 'sin-contar'): Locator {
+    return this.page.getByTestId(`filtro-${filtro}`)
+  }
+
+  /** Renglón de Existencias por su título («Pigmento líquido 10 ml · Azul»). */
+  existencia(titulo: string): Locator {
+    return this.existenciaFilas.filter({ has: this.page.getByTestId('existencia-titulo').getByText(titulo, { exact: true }) })
+  }
+
+  /** Teclea una cantidad en el teclado de la hoja «Ajustar» (ej. '12.5'). */
+  async teclear(cantidad: string): Promise<void> {
+    for (const c of cantidad) {
+      await this.hojaAjustar.getByRole('button', { name: c, exact: true }).click()
+    }
+  }
+
+  // Pestañas y Existencias
+  readonly pestanaProductos: Locator
+  readonly pestanaExistencias: Locator
+  readonly existenciaFilas: Locator
+  readonly existenciasCargando: Locator
+  readonly existenciasError: Locator
+  readonly existenciasGuardado: Locator
+  readonly buscadorExistencias: Locator
+  readonly sinExistencias: Locator
+  // Hoja «Ajustar existencia»
+  readonly hojaAjustar: Locator
+  readonly ajustarActual: Locator
+  readonly ajustarCantidad: Locator
+  readonly ajustarPrevia: Locator
+  readonly ajustarMinimo: Locator
+  readonly ajustarNota: Locator
+  readonly ajustarError: Locator
+  readonly modoEntrada: Locator
+  readonly modoConteo: Locator
+  readonly guardarAjuste: Locator
 
   async abrir(): Promise<void> {
     await this.page.goto('./#/catalogo')
