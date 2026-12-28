@@ -11,6 +11,13 @@ export class CatalogoPage {
   /** «Actualizado hace X min»: la lista se pinta con la última lectura guardada. */
   readonly actualizado: Locator
   readonly actualizar: Locator
+  /** Capturas de Existencias que la hoja no guardó, y lo que sigue sin mandarse. */
+  readonly rechazadas: Locator
+  readonly enEspera: Locator
+  readonly reintentar: Locator
+  readonly recontar: Locator
+  readonly descartar: Locator
+  readonly avisoSinGuardar: Locator
   readonly verInactivos: Locator
   readonly nuevo: Locator
   readonly filas: Locator
@@ -45,6 +52,12 @@ export class CatalogoPage {
     this.filtroCategoria = page.getByTestId('filtro-categoria')
     this.actualizado = page.getByTestId('catalogo-actualizado')
     this.actualizar = page.getByTestId('catalogo-actualizar')
+    this.rechazadas = page.getByTestId('captura-rechazada')
+    this.enEspera = page.getByTestId('capturas-en-espera')
+    this.reintentar = page.getByTestId('captura-reintentar')
+    this.recontar = page.getByTestId('captura-recontar')
+    this.descartar = page.getByTestId('captura-descartar')
+    this.avisoSinGuardar = page.getByTestId('aviso-sin-guardar')
     this.verInactivos = page.getByTestId('ver-inactivos')
     this.nuevo = page.getByTestId('nuevo-producto')
     this.filas = page.getByTestId('producto-fila')
@@ -104,6 +117,11 @@ export class CatalogoPage {
   /** Renglón de Existencias por su título («Pigmento líquido 10 ml · Azul»). */
   existencia(titulo: string): Locator {
     return this.existenciaFilas.filter({ has: this.page.getByTestId('existencia-titulo').getByText(titulo, { exact: true }) })
+  }
+
+  /** «Guardando …» en el renglón, mientras la captura no llega a la hoja. */
+  guardando(titulo: string): Locator {
+    return this.existencia(titulo).getByTestId('existencia-guardando')
   }
 
   /** Teclea una cantidad en el teclado de la hoja «Ajustar» (ej. '12.5'). */
